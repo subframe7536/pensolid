@@ -1,0 +1,8 @@
+{
+  "name": "pensolid",
+  "version": "0.0.0",
+  "description": "Documentation framework for Solid.js 2",
+  "license": "MIT",
+  "author": "subframe7536",
+  "type": "module"
+}
