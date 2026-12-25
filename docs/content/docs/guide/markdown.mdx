@@ -66,3 +66,31 @@ npm i pensolid
     description="Build the page tree."
   />
 </Cards>
+
+## Images
+
+Local images go through `@solidjs/image`: resized variants at build time, a
+reserved aspect ratio and a blurred preview. Click to zoom.
+
+![The pensolid banner](./assets/banner.png 'Images keep their aspect ratio while loading')
+
+## Accordions
+
+<Accordions>
+  <Accordion title="Does it need JavaScript?">
+    Pages are prerendered, so content works without it.
+  </Accordion>
+  <Accordion title="Can I use my own components?">Yes, add them in `mdx-components.tsx`.</Accordion>
+</Accordions>
+
+## Files
+
+<Files>
+  <Folder name="content" defaultOpen>
+    <Folder name="docs" defaultOpen>
+      <File name="index.mdx" />
+      <File name="meta.json" />
+    </Folder>
+  </Folder>
+  <File name="source.config.ts" />
+</Files>

@@ -4,12 +4,15 @@ import type { PensolidMdxOptions } from '../config'
 
 import { createCalloutPlugin } from './callout'
 import { createCodePlugin } from './code'
+import { createImagePlugin } from './image'
 import { DEFAULT_PACKAGE_MANAGERS } from './package-install'
 
 export { createCalloutPlugin } from './callout'
 export type { CalloutType } from './callout'
 export { codeBlockElement, createCodePlugin, highlightCode, parseCodeTitle } from './code'
 export type { CodeHighlightOptions, CodePluginOptions, HighlightedCode } from './code'
+export { createImagePlugin, isLocalImage } from './image'
+export type { ImagePluginOptions } from './image'
 export { DEFAULT_PACKAGE_MANAGERS, toPackageManagerCommands } from './package-install'
 export type { PackageManager } from './package-install'
 
@@ -40,6 +43,7 @@ export function createMdxOptions(
     mdastPlugins: [
       createCodePlugin({ highlight: options.codeHighlight ?? {}, packageManagers: managers }),
       options.callout === false ? null : createCalloutPlugin(),
+      options.image ? createImagePlugin(options.image === true ? {} : options.image) : null,
       ...(user.mdastPlugins ?? []),
     ],
   }

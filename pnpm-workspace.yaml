@@ -2,7 +2,9 @@ packages:
   - docs
 
 catalog:
+  '@orama/orama': ^3.1.18
   '@shikijs/transformers': ^4.8.2
+  '@solidjs/image': ^1.0.1
   '@solidjs/router': ^2.0.1
   '@solidjs/vite-plugin': ^3.0.1
   '@solidjs/web': ^2.0.6

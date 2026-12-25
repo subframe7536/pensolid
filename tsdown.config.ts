@@ -6,6 +6,7 @@ const nodeEntries = {
   'config/index': './src/config/index.ts',
   'mdx-plugins/index': './src/mdx-plugins/index.ts',
   'page-tree/index': './src/page-tree/index.ts',
+  'search/index': './src/search/index.ts',
   'source/index': './src/source/index.ts',
   'unocss/index': './src/unocss/index.ts',
   'vite/index': './src/vite/index.ts',
@@ -13,6 +14,7 @@ const nodeEntries = {
 
 const uiEntries = {
   'ui/index': './src/ui/index.ts',
+  'ui/image': './src/ui/image.tsx',
 }
 
 export default defineConfig([

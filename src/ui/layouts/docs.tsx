@@ -1,24 +1,19 @@
 import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { Collapsible } from 'brace-ui/collapsible'
-import { For, Match, Show, Switch, createMemo } from 'solid-js'
+import { Dialog } from 'brace-ui/dialog'
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal } from 'solid-js'
 
 import type { Folder, Item, Node, Root } from '../../page-tree/types'
 import { findPath, findRoot, flattenTree, getPageTreeRoots } from '../../page-tree/utils'
 import { TreeContext } from '../context'
 import { Icon } from '../icon'
-import { ThemeToggle } from '../theme'
 
-export interface NavOptions {
-  /** Title shown in the header. */
-  title?: JSX.Element
-  /** Link of the title. @default '/' */
-  url?: string
-}
+import { Header, NavLinks } from './shared'
+import type { BaseLayoutProps } from './shared'
 
-export interface DocsLayoutProps {
+export interface DocsLayoutProps extends BaseLayoutProps {
   tree: Root
-  nav?: NavOptions
   /** Extra sidebar content rendered below the tree. */
   sidebarFooter?: JSX.Element
   children?: JSX.Element
@@ -175,32 +170,64 @@ function SidebarTabs(props: { roots: Array<Folder>; active: Folder | Root }): JS
 
 export function DocsLayout(props: DocsLayoutProps): JSX.Element {
   const location = useLocation()
+  const [menuOpen, setMenuOpen] = createSignal(false)
   // Folders marked `root: true` get their own sidebar, like Fumadocs sidebar tabs.
   const root = createMemo(() => findRoot(props.tree, location.pathname))
   const tabs = createMemo(() =>
     getPageTreeRoots(props.tree).filter((node): node is Folder => node !== props.tree),
   )
+  // Close the mobile menu after navigating.
+  createEffect(
+    () => location.pathname,
+    () => {
+      setMenuOpen(false)
+    },
+  )
+
+  const sidebar = (): JSX.Element => (
+    <>
+      <Show when={tabs().length > 0}>
+        <SidebarTabs roots={tabs()} active={root()} />
+      </Show>
+      <nav aria-label="Docs">
+        <SidebarNodes nodes={root().children} pathname={location.pathname} level={0} />
+      </nav>
+      {props.sidebarFooter}
+    </>
+  )
 
   return (
     <TreeContext value={{ tree: () => props.tree }}>
       <div class="ps-layout">
-        <header class="ps-header">
-          <a href={props.nav?.url ?? '/'} class="ps-header-title">
-            {props.nav?.title ?? props.tree.name}
-          </a>
-          <div class="ps-header-actions">
-            <ThemeToggle />
-          </div>
-        </header>
-        <aside class="ps-sidebar">
-          <Show when={tabs().length > 0}>
-            <SidebarTabs roots={tabs()} active={root()} />
-          </Show>
-          <nav aria-label="Docs">
-            <SidebarNodes nodes={root().children} pathname={location.pathname} level={0} />
-          </nav>
-          {props.sidebarFooter}
-        </aside>
+        <Header
+          nav={props.nav}
+          title={props.tree.name}
+          links={props.links}
+          githubUrl={props.githubUrl}
+          before={
+            <Dialog.Root open={menuOpen()} onOpenChange={(open) => setMenuOpen(open)}>
+              <Dialog.Trigger class="ps-icon-btn ps-menu-toggle" aria-label="Open menu">
+                <span class="ps-icon-menu" aria-hidden="true" />
+              </Dialog.Trigger>
+              <Dialog.Portal>
+                <Dialog.Backdrop class="ps-dialog-backdrop" />
+                <Dialog.Popup class="ps-mobile-sidebar" aria-label="Menu">
+                  <div class="ps-mobile-sidebar-header">
+                    <Dialog.Title class="ps-mobile-sidebar-title">
+                      {props.nav?.title ?? props.tree.name}
+                    </Dialog.Title>
+                    <Dialog.Close class="ps-icon-btn" aria-label="Close menu">
+                      <span class="ps-icon-close" aria-hidden="true" />
+                    </Dialog.Close>
+                  </div>
+                  <NavLinks links={props.links} class="ps-mobile-links" />
+                  {sidebar()}
+                </Dialog.Popup>
+              </Dialog.Portal>
+            </Dialog.Root>
+          }
+        />
+        <aside class="ps-sidebar">{sidebar()}</aside>
         <div class="ps-main">{props.children}</div>
       </div>
     </TreeContext>

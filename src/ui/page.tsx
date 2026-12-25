@@ -1,5 +1,6 @@
 import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
+import { Popover } from 'brace-ui/popover'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 
 import type { BreadcrumbOptions } from '../breadcrumb'
@@ -21,6 +22,10 @@ export interface DocsPageProps {
   footer?: boolean
   /** Breadcrumb above the content; `false` hides it. @default true */
   breadcrumb?: boolean | BreadcrumbOptions
+  /** Adds an "Edit on GitHub" link for the source file. */
+  editOnGithub?: EditOnGithubOptions
+  /** Last update time, e.g. `page.data.lastModified` with `lastModifiedTime: 'git'`. */
+  lastUpdate?: Date | string
   children?: JSX.Element
 }
 
@@ -66,29 +71,106 @@ export function createActiveAnchor(ids: () => ReadonlyArray<string>): () => stri
   return active
 }
 
+export interface EditOnGithubOptions {
+  owner: string
+  repo: string
+  /** Branch or commit. @default 'main' */
+  sha?: string
+  /** File path inside the repository, e.g. `docs/content/docs/index.mdx`. */
+  path: string
+}
+
+export function EditOnGithub(props: EditOnGithubOptions): JSX.Element {
+  const href = (): string =>
+    `https://github.com/${props.owner}/${props.repo}/blob/${props.sha ?? 'main'}/${props.path.replace(/^\/+/, '')}`
+  return (
+    <a href={href()} class="ps-edit-link" target="_blank" rel="noreferrer noopener">
+      <span class="ps-icon-edit" aria-hidden="true" />
+      Edit on GitHub
+    </a>
+  )
+}
+
+export function LastUpdate(props: { date: Date | string }): JSX.Element {
+  const date = (): Date => (typeof props.date === 'string' ? new Date(props.date) : props.date)
+  return (
+    <p class="ps-last-update">
+      Last updated on{' '}
+      <time datetime={date().toISOString()}>
+        {date().toLocaleDateString('en-US', {
+          year: 'numeric',
+          month: 'short',
+          day: 'numeric',
+          timeZone: 'UTC',
+        })}
+      </time>
+    </p>
+  )
+}
+
+function TOCList(props: {
+  items: ReadonlyArray<TOCItem>
+  active: () => string | undefined
+}): JSX.Element {
+  const minDepth = () => Math.min(...props.items.map((item) => item.depth))
+  return (
+    <ul class="ps-toc-list">
+      <For each={props.items}>
+        {(item) => (
+          <li style={{ 'padding-inline-start': `${(item.depth - minDepth()) * 0.75}rem` }}>
+            <a
+              href={`#${item.slug}`}
+              class="ps-toc-item"
+              data-ps-active={props.active() === item.slug ? '' : undefined}
+            >
+              {item.text}
+            </a>
+          </li>
+        )}
+      </For>
+    </ul>
+  )
+}
+
 export function TOC(props: { items: ReadonlyArray<TOCItem> }): JSX.Element {
   const active = createActiveAnchor(() => props.items.map((item) => item.slug))
-  const minDepth = () => Math.min(...props.items.map((item) => item.depth))
-
   return (
     <nav class="ps-toc" aria-label="On this page">
       <p class="ps-toc-title">On this page</p>
-      <ul class="ps-toc-list">
-        <For each={props.items}>
-          {(item) => (
-            <li style={{ 'padding-inline-start': `${(item.depth - minDepth()) * 0.75}rem` }}>
-              <a
-                href={`#${item.slug}`}
-                class="ps-toc-item"
-                data-ps-active={active() === item.slug ? '' : undefined}
-              >
-                {item.text}
-              </a>
-            </li>
-          )}
-        </For>
-      </ul>
+      <TOCList items={props.items} active={active} />
     </nav>
+  )
+}
+
+/** Collapsed table of contents for small screens. */
+export function TOCPopover(props: { items: ReadonlyArray<TOCItem> }): JSX.Element {
+  const active = createActiveAnchor(() => props.items.map((item) => item.slug))
+  const current = () => props.items.find((item) => item.slug === active())?.text
+  const [open, setOpen] = createSignal(false)
+  return (
+    <Popover.Root open={open()} onOpenChange={(next) => setOpen(next)}>
+      <Popover.Trigger class="ps-toc-popover-trigger">
+        <span class="ps-icon-list" aria-hidden="true" />
+        <span class="ps-toc-popover-label">{current() ?? 'On this page'}</span>
+        <span class="ps-icon-chevron ps-toc-popover-chevron" aria-hidden="true" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner class="ps-toc-popover-positioner" sideOffset={4} align="start">
+          <Popover.Popup class="ps-toc-popover">
+            <nav
+              aria-label="On this page"
+              onClick={(event) => {
+                if (event.target instanceof Element && event.target.closest('a')) {
+                  setOpen(false)
+                }
+              }}
+            >
+              <TOCList items={props.items} active={active} />
+            </nav>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 
@@ -123,10 +205,21 @@ export function DocsPage(props: DocsPageProps): JSX.Element {
   return (
     <div class="ps-page">
       <article class="ps-article">
+        <Show when={props.toc && props.toc.length > 0}>
+          <div class="ps-page-toc-mobile">
+            <TOCPopover items={props.toc!} />
+          </div>
+        </Show>
         <Show when={props.breadcrumb !== false}>
           <PageBreadcrumb {...(typeof props.breadcrumb === 'object' ? props.breadcrumb : {})} />
         </Show>
         {props.children}
+        <Show when={props.editOnGithub || props.lastUpdate}>
+          <div class="ps-page-meta">
+            <Show when={props.editOnGithub}>{(options) => <EditOnGithub {...options()} />}</Show>
+            <Show when={props.lastUpdate}>{(date) => <LastUpdate date={date()} />}</Show>
+          </div>
+        </Show>
         <Show when={props.footer !== false}>
           <DocsFooter />
         </Show>

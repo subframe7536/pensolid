@@ -61,14 +61,22 @@ custom Source object               ─┘                                       
    - `pensolid/breadcrumb` (`getBreadcrumbItems`) and `PageBreadcrumb`
    - icons: names from frontmatter / `meta.json` render as UnoCSS icon classes by default (`RootProvider` `icon` to override)
    - sidebar tabs for `root: true` folders
-3. **MDX plugins** (done, except images and search structure)
+3. **MDX plugins** (done)
    - Shiki code blocks: dual theme, `title="..."`, `{1,3-4}` meta highlights, `// [!code highlight|++|--|focus|word]` notation, copy button
    - callouts from `> [!NOTE]` and `:::note[Title]` ... `:::`
    - ` ```npm ` fences become npm/pnpm/yarn/bun tabs, synced and remembered across the site
    - MDX components: `Callout`, `CodeBlock`, `Tabs`/`Tab`, `Steps`/`Step`, `Cards`/`Card`
-   - not done yet: image size / local image imports (needs import injection into compiled MDX) and search structure extraction (moved to phase 5)
-4. **UI v1**: `RootProvider`, `DocsLayout` (sidebar, mobile drawer, nav, theme toggle), `DocsPage` (TOC + mobile TOC popover, breadcrumb, footer, edit link), `HomeLayout`, MDX components, prebuilt CSS
-5. **Search**: build-time Orama index, search dialog (`dialog` + `autocomplete`), keyboard shortcut
+   - local Markdown images import through `@solidjs/image` (`./a.png?image`): resized variants, reserved aspect ratio, blurred preview, zoom dialog. `pensolid()` adds `imagePlugin()` when `@solidjs/image` is installed
+4. **UI v1** (done)
+   - `DocsLayout`: header links, GitHub link, search toggle, mobile menu (brace-ui Dialog)
+   - `DocsPage`: mobile TOC popover (brace-ui Popover), edit on GitHub, last update (`lastModifiedTime: 'git'`)
+   - `HomeLayout`, `NotFound`
+   - `Accordions`/`Accordion` (brace-ui Accordion), `Files`/`Folder`/`File`
+   - prebuilt `pensolid/style.css` (preset compiled with `presetWind4()`) for apps without UnoCSS
+5. **Search** (done)
+   - build-time structured data per page (`pensolid:search`), heading ids match the rendered ones
+   - `pensolid/search`: `createSearchFromSource()` / `createStaticSearch()` with Orama, loaded on the first query, results grouped by page
+   - `SearchDialog` with ⌘K / Ctrl+K / `/`, arrow keys and Enter; `RootProvider search={...}`
 6. **Remote sources**: config API, virtual `.mdx` modules, cache, HMR/refresh in dev
 7. **i18n**: `dir` and `dot` parsers (`page.zh.mdx`), `getPageTree(lang)`, language switch, `/[lang]/docs` routes
 8. **Extras**: `llms.txt`/`llms-full.txt`, sitemap, OG images, notebook layout, `TypeTable` from TS types

@@ -1,10 +1,14 @@
+import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
 
 import path from 'pathe'
 import { glob } from 'tinyglobby'
 import { parse as parseYaml } from 'yaml'
 
 import type { DocsCollectionDefinition } from '../config'
+import { structure } from '../search/structure'
+import type { StructuredData } from '../search/structure'
 
 import { validateMeta, validatePage } from './validate'
 
@@ -73,9 +77,28 @@ export function isMetaFile(file: string): boolean {
   return /(?:^|\/)meta\.(?:json|ya?ml)$/.test(file)
 }
 
+const run = promisify(execFile)
+
+/** ISO date of the last commit touching `file`, or `undefined` outside git. */
+export async function getGitTimestamp(file: string): Promise<string | undefined> {
+  try {
+    const { stdout } = await run('git', ['log', '-1', '--pretty=%cI', '--', path.basename(file)], {
+      cwd: path.dirname(file),
+    })
+    return stdout.trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
+export interface ScanOptions {
+  lastModifiedTime?: 'git'
+}
+
 export async function scanCollection(
   root: string,
   collection: DocsCollectionDefinition,
+  options: ScanOptions = {},
 ): Promise<Array<ScannedFile>> {
   const dir = path.resolve(root, collection.dir)
   const files = await glob(collection.files ?? DEFAULT_FILES, { cwd: dir, onlyFiles: true })
@@ -98,6 +121,12 @@ export async function scanCollection(
         absolutePath,
         collection.docs?.schema,
       )
+      if (options.lastModifiedTime === 'git' && data.lastModified === undefined) {
+        const timestamp = await getGitTimestamp(absolutePath)
+        if (timestamp) {
+          data.lastModified = timestamp
+        }
+      }
       return { type: 'page', path: file, absolutePath, data }
     }),
   )
@@ -120,6 +149,34 @@ export function renderCollectionsModule(collections: Record<string, Array<Scanne
     lines.push(`export const ${name} = {`, '  files: [', ...entries, '  ],', '}', '')
   }
   return lines.join('\n')
+}
+
+/** Structured search data for every page of a collection, keyed by page path. */
+export async function scanSearchData(
+  root: string,
+  collection: DocsCollectionDefinition,
+  slugify?: (text: string) => string,
+): Promise<Record<string, StructuredData>> {
+  const dir = path.resolve(root, collection.dir)
+  const files = (
+    await glob(collection.files ?? DEFAULT_FILES, { cwd: dir, onlyFiles: true })
+  ).filter((file) => !isMetaFile(file))
+  const entries = await Promise.all(
+    files.map(async (file) => {
+      const source = await readFile(path.join(dir, file), 'utf8')
+      const format = file.endsWith('.mdx') ? 'mdx' : 'md'
+      return [file, structure(source, { format, slugify })] as const
+    }),
+  )
+  return Object.fromEntries(entries)
+}
+
+export function renderSearchModule(
+  collections: Record<string, Record<string, StructuredData>>,
+): string {
+  return Object.entries(collections)
+    .map(([name, data]) => `export const ${name} = ${JSON.stringify(data)}`)
+    .join('\n')
 }
 
 /**
@@ -145,6 +202,13 @@ export function renderCollectionsTypes(names: Array<string>, configImport?: stri
       ...names.map((name) => `  export const ${name}: DocsCollection`),
     )
   }
-  lines.push('}', '')
+  lines.push(
+    '}',
+    `declare module 'pensolid:search' {`,
+    `  import type { StructuredData } from 'pensolid/search'`,
+    ...names.map((name) => `  export const ${name}: Record<string, StructuredData>`),
+    '}',
+    '',
+  )
   return lines.join('\n')
 }

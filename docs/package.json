@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.169",
+    "@solidjs/image": "catalog:",
     "@solidjs/router": "catalog:",
     "@solidjs/vite-plugin": "catalog:",
     "@solidjs/web": "catalog:",

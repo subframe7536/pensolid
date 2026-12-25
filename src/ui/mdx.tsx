@@ -2,9 +2,11 @@ import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Show, omit } from 'solid-js'
 
+import { Accordion, Accordions } from './components/accordion'
 import { Callout } from './components/callout'
 import { Card, Cards } from './components/card'
 import { CodeBlock } from './components/codeblock'
+import { File, Files, Folder } from './components/files'
 import { Step, Steps } from './components/steps'
 import { Tab, Tabs } from './components/tabs'
 
@@ -35,7 +37,12 @@ function anchored(tag: HeadingTag) {
  * `useMDXComponents()` in `mdx-components.tsx`.
  */
 export const defaultMdxComponents = {
+  Accordion,
+  Accordions,
   Callout,
+  File,
+  Files,
+  Folder,
   Card,
   Cards,
   CodeBlock,

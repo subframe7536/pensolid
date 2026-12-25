@@ -11,7 +11,13 @@ import { defineDocs } from '../config'
 import type { DocsCollectionDefinition, PensolidConfig, PensolidMdxOptions } from '../config'
 import { createMdxOptions } from '../mdx-plugins'
 
-import { renderCollectionsModule, renderCollectionsTypes, scanCollection } from './collections'
+import {
+  renderCollectionsModule,
+  renderCollectionsTypes,
+  renderSearchModule,
+  scanCollection,
+  scanSearchData,
+} from './collections'
 
 export { defineConfig, defineDocs } from '../config'
 export type {
@@ -54,10 +60,19 @@ export interface PensolidOptions {
    * merged with pensolid's.
    */
   router?: Omit<FileRouterPluginOption, 'mdx'> & { mdx?: MdxOptions }
+  /**
+   * `imagePlugin({ local })` options from `@solidjs/image/vite`, added when
+   * `@solidjs/image` is installed. `false` disables local image processing.
+   *
+   * @default { sizes: [640, 960, 1280], output: ['webp', 'jpeg'] }
+   */
+  image?: false | Record<string, unknown>
 }
 
 const VIRTUAL_ID = 'pensolid:collections'
 const RESOLVED_ID = `\0${VIRTUAL_ID}`
+const SEARCH_ID = 'pensolid:search'
+const RESOLVED_SEARCH_ID = `\0${SEARCH_ID}`
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
 
 function isCollection(value: unknown): value is DocsCollectionDefinition {
@@ -99,14 +114,35 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
 
   let server: ViteDevServer | undefined
   let cached: string | undefined
+  let cachedSearch: string | undefined
 
   async function generate(): Promise<string> {
     const entries = await Promise.all(
       Object.entries(collections).map(
-        async ([name, collection]) => [name, await scanCollection(root, collection)] as const,
+        async ([name, collection]) =>
+          [
+            name,
+            await scanCollection(root, collection, {
+              lastModifiedTime: loaded.config.lastModifiedTime,
+            }),
+          ] as const,
       ),
     )
     return renderCollectionsModule(Object.fromEntries(entries))
+  }
+
+  async function generateSearch(): Promise<string> {
+    const slugify =
+      typeof options.router?.mdx?.headings === 'object'
+        ? options.router.mdx.headings.slugify
+        : undefined
+    const entries = await Promise.all(
+      Object.entries(collections).map(
+        async ([name, collection]) =>
+          [name, await scanSearchData(root, collection, slugify)] as const,
+      ),
+    )
+    return renderSearchModule(Object.fromEntries(entries))
   }
 
   async function writeTypes(): Promise<void> {
@@ -153,6 +189,14 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
         if (!isInCollection(file)) {
           return
         }
+        // Search data follows content edits; rebuild it on the next import.
+        cachedSearch = undefined
+        for (const env of Object.values(devServer.environments)) {
+          const mod = env.moduleGraph.getModuleById(RESOLVED_SEARCH_ID)
+          if (mod) {
+            env.moduleGraph.invalidateModule(mod)
+          }
+        }
         const next = await generate()
         if (next === cached) {
           return
@@ -178,14 +222,23 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
       devServer.watcher.on('change', listener)
     },
     resolveId: {
-      filter: { id: new RegExp(`^${VIRTUAL_ID}$`) },
+      filter: { id: /^pensolid:(?:collections|search)$/ },
       handler(id) {
-        return id === VIRTUAL_ID ? RESOLVED_ID : undefined
+        if (id === VIRTUAL_ID) {
+          return RESOLVED_ID
+        }
+        return id === SEARCH_ID ? RESOLVED_SEARCH_ID : undefined
       },
     },
     load: {
-      filter: { id: new RegExp(`^\\0${VIRTUAL_ID}$`) },
+      filter: { id: /^\0pensolid:(?:collections|search)$/ },
       async handler(id) {
+        if (id === RESOLVED_SEARCH_ID) {
+          if (!server || cachedSearch === undefined) {
+            cachedSearch = await generateSearch()
+          }
+          return cachedSearch
+        }
         if (id !== RESOLVED_ID) {
           return undefined
         }
@@ -203,13 +256,42 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
  * and pensolid's Satteri plugins. Keep `@solidjs/vite-plugin` in your Vite
  * config.
  */
+const DEFAULT_IMAGE_OPTIONS = { sizes: [640, 960, 1280], output: ['webp', 'jpeg'] }
+
+/** `@solidjs/image/vite` when installed, otherwise `undefined`. */
+async function loadImagePlugin(): Promise<
+  ((options: Record<string, unknown>) => PluginOption) | undefined
+> {
+  try {
+    const mod: { imagePlugin: (options: Record<string, unknown>) => PluginOption } =
+      await import('@solidjs/image/vite')
+    return mod.imagePlugin
+  } catch {
+    return undefined
+  }
+}
+
 export async function pensolid(options: PensolidOptions = {}): Promise<Array<PluginOption>> {
   const root = path.resolve(options.root ?? process.cwd())
   const loaded = await loadConfig(options, root)
   const { mdx, ...router } = options.router ?? {}
   const mdxOptions = { ...options.mdxOptions, ...loaded.config.mdxOptions }
-  return [
+
+  const plugins: Array<PluginOption> = []
+  const imagePlugin =
+    options.image === false || mdxOptions.image === false ? undefined : await loadImagePlugin()
+  if (imagePlugin) {
+    plugins.push(imagePlugin({ local: { ...DEFAULT_IMAGE_OPTIONS, ...options.image } }))
+    mdxOptions.image ??= true
+  } else if (mdxOptions.image) {
+    throw new Error(
+      '[pensolid] `mdxOptions.image` needs `@solidjs/image`. Install it with `pnpm add @solidjs/image`.',
+    )
+  }
+
+  plugins.push(
     collectionsPlugin(options, loaded, root),
     fileRouter({ ...router, mdx: createMdxOptions(mdxOptions, mdx) }),
-  ]
+  )
+  return plugins
 }

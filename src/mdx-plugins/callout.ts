@@ -1,6 +1,8 @@
 import { defineMdastPlugin } from 'satteri'
 import type { MdastPluginDefinition, MdxJsxAttributeUnion } from 'satteri'
 
+import { toLoose as looseNodes, toMdast } from './utils'
+
 export type CalloutType = 'info' | 'warning' | 'error' | 'success' | 'idea'
 
 /** Maps GitHub alert names and `:::name` markers to callout types. */
@@ -22,21 +24,6 @@ const TYPES: Record<string, CalloutType> = {
 const ALERT = /^\[!(\w+)\][ \t]*(?:\r?\n)?/
 const OPEN = /^:::(\w+)(?:\[([^\]\n]*)\])?[ \t]*(?:\r?\n|$)/
 const CLOSE = /(?:^|\r?\n):::[ \t]*$/
-
-/*
- * Satteri types mdast as a closed union. This plugin works on a loose node
- * shape and hands the same plain objects back, so the two conversions below
- * are the only places that cross between the shapes.
- */
-function toLoose(nodes: ReadonlyArray<unknown>): Array<MdNode> {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return structuredClone(nodes) as Array<MdNode>
-}
-
-function toMdast(nodes: MdNode | Array<MdNode>): never {
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return nodes as never
-}
 
 interface MdNode {
   type: string
@@ -156,7 +143,7 @@ export function createCalloutPlugin(): MdastPluginDefinition {
   return defineMdastPlugin({
     name: 'pensolid:callout',
     before(root, ctx) {
-      const blocks = toLoose(root.children)
+      const blocks = structuredClone(looseNodes<MdNode>(root.children))
       const next = transformAdmonitions(blocks)
       if (!next) {
         return
@@ -171,7 +158,7 @@ export function createCalloutPlugin(): MdastPluginDefinition {
       }
     },
     blockquote(node) {
-      const children = toLoose(node.children)
+      const children = structuredClone(looseNodes<MdNode>(node.children))
       const first = children[0]
       const text = first?.type === 'paragraph' ? first.children?.[0] : undefined
       const match = text?.type === 'text' ? ALERT.exec(text.value ?? '') : null

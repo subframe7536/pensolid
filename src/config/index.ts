@@ -89,10 +89,20 @@ export interface PensolidMdxOptions {
   callout?: boolean
   /** ```` ```npm ```` blocks become npm/pnpm/yarn/bun tabs. @default true */
   packageInstall?: boolean | { managers?: Array<'npm' | 'pnpm' | 'yarn' | 'bun'> }
+  /**
+   * Local Markdown images use `@solidjs/image`. Needs `@solidjs/image`
+   * installed; `false` keeps plain `<img>`. @default true when installed
+   */
+  image?: boolean | { component?: string }
 }
 
 export interface PensolidConfig {
   mdxOptions?: PensolidMdxOptions
+  /**
+   * Adds `lastModified` (ISO string) to every page's data from the last git
+   * commit that touched the file.
+   */
+  lastModifiedTime?: 'git'
 }
 
 /** Global options in `source.config.ts`, like `defineConfig()` in `fumadocs-mdx/config`. */

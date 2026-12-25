@@ -1,10 +1,15 @@
 import { mdxToJs } from 'satteri'
+import type { MdastPluginList } from 'satteri'
 
 import { createCalloutPlugin } from './callout'
 import { createCodePlugin, parseCodeTitle } from './code'
+import { createImagePlugin, isLocalImage } from './image'
 import { toPackageManagerCommands } from './package-install'
 
-async function compile(source: string, plugins = [createCalloutPlugin()]): Promise<string> {
+async function compile(
+  source: string,
+  plugins: MdastPluginList = [createCalloutPlugin()],
+): Promise<string> {
   const { code } = await mdxToJs(source, { mdastPlugins: plugins, features: { gfm: true } })
   return code
 }
@@ -67,5 +72,32 @@ describe('toPackageManagerCommands', () => {
       { manager: 'npm', command: 'npm install solid-js' },
       { manager: 'yarn', command: 'yarn add solid-js' },
     ])
+  })
+})
+
+describe('image plugin', () => {
+  it('imports local images through @solidjs/image', async () => {
+    const code = await compile(
+      '![Banner](./assets/a.png "Caption")\n\nText ![inline](b.webp) and ![remote](https://x.dev/c.png)\n\n![public](/d.png)\n',
+      [createImagePlugin()],
+    )
+    expect(code).toContain('import { Image as __PensolidImage } from "pensolid/ui/image"')
+    expect(code).toContain('import __ps_image_0 from "./assets/a.png?image"')
+    expect(code).toContain('import __ps_image_1 from "./b.webp?image"')
+    expect(code).toMatch(
+      /_jsx\(__PensolidImage, \{\s+image: __ps_image_0,\s+alt: "Banner",\s+title: "Caption"/,
+    )
+    // The sole image replaces its paragraph; remote and public images stay <img>.
+    expect(code).not.toMatch(/_components\.p, \{ children: _jsx\(__PensolidImage/)
+    expect(code).toContain('src: "https://x.dev/c.png"')
+    expect(code).toContain('src: "/d.png"')
+  })
+
+  it('detects local images', () => {
+    expect(isLocalImage('./a.png')).toBe(true)
+    expect(isLocalImage('img/a.JPG?x=1')).toBe(true)
+    expect(isLocalImage('/a.png')).toBe(false)
+    expect(isLocalImage('data:image/png;base64,xx')).toBe(false)
+    expect(isLocalImage('./a.svg')).toBe(false)
   })
 })

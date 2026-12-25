@@ -5,3 +5,4 @@ dist
 coverage
 docs/routes.d.ts
 docs/src/collections.d.ts
+docs/public/.image

@@ -26,7 +26,10 @@
     "client.d.ts"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/ui/image.*",
+    "./dist/style.css"
+  ],
   "exports": {
     "./source": {
       "types": "./dist/source/index.d.mts",
@@ -35,6 +38,10 @@
     "./page-tree": {
       "types": "./dist/page-tree/index.d.mts",
       "default": "./dist/page-tree/index.mjs"
+    },
+    "./search": {
+      "types": "./dist/search/index.d.mts",
+      "default": "./dist/search/index.mjs"
     },
     "./breadcrumb": {
       "types": "./dist/breadcrumb/index.d.mts",
@@ -61,6 +68,12 @@
       "solid": "./dist/ui/index.jsx",
       "default": "./dist/ui/index.mjs"
     },
+    "./ui/image": {
+      "types": "./dist/ui/image.d.mts",
+      "solid": "./dist/ui/image.jsx",
+      "default": "./dist/ui/image.mjs"
+    },
+    "./style.css": "./dist/style.css",
     "./client": {
       "types": "./client.d.ts"
     },
@@ -71,7 +84,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && node scripts/build-css.ts",
     "dev": "tsdown --watch",
     "test": "vitest run",
     "test:dev": "vitest",
@@ -86,6 +99,7 @@
     "release": "pnpm build && pnpm qa && pnpm test && bumpp"
   },
   "dependencies": {
+    "@orama/orama": "catalog:",
     "@shikijs/transformers": "catalog:",
     "npm-to-yarn": "catalog:",
     "pathe": "catalog:",
@@ -93,6 +107,7 @@
     "tinyglobby": "catalog:"
   },
   "devDependencies": {
+    "@solidjs/image": "catalog:",
     "@solidjs/router": "catalog:",
     "@solidjs/vite-plugin": "catalog:",
     "@solidjs/web": "catalog:",
@@ -100,6 +115,7 @@
     "@subf/config": "^0.7.1",
     "@types/node": "^24.19.2",
     "@unocss/core": "^66.6.0",
+    "@unocss/preset-wind4": "^66.15.0",
     "brace-ui": "catalog:",
     "bumpp": "^12.3.0",
     "jsdom": "^31.3.0",
@@ -115,6 +131,7 @@
     "yaml": "catalog:"
   },
   "peerDependencies": {
+    "@solidjs/image": "^1.0.1",
     "@solidjs/router": "^2",
     "@solidjs/web": "^2",
     "@unocss/core": ">=66",
@@ -127,6 +144,9 @@
   },
   "peerDependenciesMeta": {
     "@unocss/core": {
+      "optional": true
+    },
+    "@solidjs/image": {
       "optional": true
     }
   },

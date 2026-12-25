@@ -1,4 +1,5 @@
 import { dynamic, useHead } from '@solidjs/web'
+import { NotFound } from 'pensolid/ui'
 import { definePage } from 'solid-file-router'
 import { Show, createMemo } from 'solid-js'
 
@@ -25,7 +26,7 @@ export default definePage((props) => {
   ])
 
   return (
-    <Show when={page()} fallback={<p class="p-8 text-[var(--ps-muted-fg)]">Page not found.</p>}>
+    <Show when={page()} fallback={<NotFound href="/docs" />}>
       <Body />
     </Show>
   )

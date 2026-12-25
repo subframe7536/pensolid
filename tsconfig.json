@@ -20,6 +20,6 @@
     "jsxImportSource": "@solidjs/web",
     "types": ["vite/client", "node", "vitest/globals"]
   },
-  "include": ["src", "client.d.ts", "*.config.ts"],
+  "include": ["src", "scripts", "client.d.ts", "*.config.ts"],
   "exclude": ["**/dist", "**/node_modules", "docs/**"]
 }
