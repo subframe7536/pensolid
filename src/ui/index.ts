@@ -48,3 +48,12 @@ export { SearchContext, SearchDialog, SearchToggle, useSearchContext } from './s
 export type { SearchContextValue, SearchDialogProps } from './search'
 export { I18nContext, I18nProvider, LanguageToggle, defaultTranslations, useI18n } from './i18n'
 export type { I18nContextValue, I18nProviderProps, LocaleItem, Translations } from './i18n'
+export {
+  BaseContext,
+  normalizeBase,
+  stripBase,
+  useBase,
+  useLink,
+  usePathname,
+  withBase,
+} from './base'

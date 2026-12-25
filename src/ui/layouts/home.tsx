@@ -1,6 +1,7 @@
 import { useHead } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 
+import { useLink } from '../base'
 import { useI18n } from '../i18n'
 
 import { Header } from './shared'
@@ -27,6 +28,7 @@ export function NotFound(props: {
   href?: string
 }): JSX.Element {
   const i18n = useI18n()
+  const link = useLink()
   // Keeps the page out of search engines and the generated sitemap.
   useHead({ tag: 'meta', key: 'name:robots', props: { name: 'robots', content: 'noindex' } })
   return (
@@ -34,7 +36,7 @@ export function NotFound(props: {
       <p class="ps-not-found-code">404</p>
       <h1 class="ps-not-found-title">{props.title ?? i18n.text().notFound}</h1>
       <p class="ps-not-found-description">{props.description ?? i18n.text().notFoundDescription}</p>
-      <a href={props.href ?? '/'} class="ps-not-found-link">
+      <a href={link(props.href ?? '/')} class="ps-not-found-link">
         {i18n.text().backToHome}
       </a>
     </div>

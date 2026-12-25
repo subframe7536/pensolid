@@ -6,12 +6,20 @@ import type { JSX } from '@solidjs/web'
 import { getLocaleFromPath } from 'pensolid/source'
 import { RootProvider } from 'pensolid/ui'
 import { announceRoutes, createFileRouter } from 'solid-file-router'
+import type { FileRouterOptions } from 'solid-file-router'
 
 import { i18n, locales, translations } from './i18n'
 import { search } from './search'
 import { source } from './source'
 
-const Router = createFileRouter()
+const BASE = import.meta.env.BASE_URL
+
+// Prerendering requests base-less paths, so only the client router uses the base.
+const Router = createFileRouter({
+  // `routes` is filled in by `createFileRouter()`; the option type still lists it.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  router: { base: import.meta.env.SSR ? '/' : BASE } as FileRouterOptions['router'],
+})
 
 function Providers(props: { children?: JSX.Element }): JSX.Element {
   const location = useLocation()
@@ -19,6 +27,7 @@ function Providers(props: { children?: JSX.Element }): JSX.Element {
   return (
     <RootProvider
       search={search}
+      basePath={BASE}
       i18n={{
         get locale() {
           return locale()

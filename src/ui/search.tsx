@@ -6,6 +6,7 @@ import type { Accessor } from 'solid-js'
 
 import type { SearchClient, SearchResult } from '../search'
 
+import { useLink } from './base'
 import { useI18n } from './i18n'
 
 export interface SearchContextValue {
@@ -62,6 +63,7 @@ export interface SearchDialogProps {
 /** Search dialog with keyboard navigation, like the default dialog in `fumadocs-ui`. */
 export function SearchDialog(props: SearchDialogProps): JSX.Element {
   const navigate = useNavigate()
+  const link = useLink()
   const i18n = useI18n()
   const [query, setQuery] = createSignal('')
   const [results, setResults] = createSignal<Array<SearchResult>>([])
@@ -95,7 +97,8 @@ export function SearchDialog(props: SearchDialogProps): JSX.Element {
       return
     }
     props.onOpenChange(false)
-    navigate(result.url)
+    // Router v2 treats a leading `/` as a full document path, so add the base.
+    navigate(link(result.url))
   }
 
   const onKeyDown = (event: KeyboardEvent): void => {

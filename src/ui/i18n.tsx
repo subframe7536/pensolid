@@ -6,6 +6,8 @@ import { For, Show, createContext, useContext } from 'solid-js'
 import { localizePath } from '../source/i18n'
 import type { I18nConfig } from '../source/i18n'
 
+import { useLink, usePathname } from './base'
+
 /** UI strings, like `translations` in Fumadocs' `RootProvider`. */
 export interface Translations {
   search: string
@@ -83,6 +85,8 @@ export function I18nProvider(props: {
 }): JSX.Element {
   const navigate = useNavigate()
   const location = useLocation()
+  const pathname = usePathname()
+  const link = useLink()
   const value: I18nContextValue = {
     locale: () => props.i18n?.locale,
     locales: () => props.i18n?.locales ?? [],
@@ -101,7 +105,7 @@ export function I18nProvider(props: {
         defaultLanguage: i18n.locale,
         hideLocale: 'never',
       }
-      navigate(`${localizePath(location.pathname, locale, config)}${location.hash}`)
+      navigate(`${link(localizePath(pathname(), locale, config))}${location.hash}`)
     },
   }
   return <I18nContext value={value}>{props.children}</I18nContext>

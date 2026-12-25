@@ -13,6 +13,8 @@ export interface LlmsOptions {
   title?: string
   /** One-line summary under the heading. */
   description?: string
+  /** Site base, prefixed to links (`/repo/`). Set by `pensolid()` from Vite's `base`. */
+  base?: string
 }
 
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/
@@ -48,9 +50,11 @@ export function buildLlms(
   if (options.description) {
     head.push(`> ${options.description}`, '')
   }
+  const base =
+    options.base && options.base !== '/' ? `/${options.base.replaceAll(/^\/+|\/+$/g, '')}/` : '/'
   const links = pages.map(
     (page) =>
-      `- [${page.title}](/${markdownFileName(page.url)})${page.description ? `: ${page.description}` : ''}`,
+      `- [${page.title}](${base}${markdownFileName(page.url)})${page.description ? `: ${page.description}` : ''}`,
   )
   return {
     index: [...head, '## Docs', '', ...links, ''].join('\n'),

@@ -5,7 +5,12 @@ import { defineConfig } from 'vite'
 
 import unocfg from './unocss.config.ts'
 
+// GitHub Pages serves the site under `/<repo>/`; CI sets DOCS_BASE.
+const base = process.env.DOCS_BASE || '/'
+const site = process.env.DOCS_SITE || 'https://subframe7536.github.io/pensolid/'
+
 export default defineConfig({
+  base,
   plugins: [
     uno(unocfg),
     solid({ start: true, ssr: true }),
@@ -14,11 +19,13 @@ export default defineConfig({
       router: {
         output: 'routes.d.ts',
         eager: ['/'],
-        ssg: { enable: true },
+        // Prerendering runs base-less; links carry the base, so crawling them would miss.
+        // Every page is announced in `App.tsx` instead.
+        ssg: { enable: true, crawlLinks: false },
       },
       llms: { title: 'pensolid', description: 'Documentation framework for Solid 2.' },
       og: { siteName: 'pensolid' },
-      sitemap: { hostname: 'https://pensolid.example.com' },
+      sitemap: { hostname: site },
     }),
   ],
   resolve: {

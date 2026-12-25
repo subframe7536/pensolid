@@ -1,7 +1,7 @@
-import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { For, Show } from 'solid-js'
 
+import { useLink, usePathname } from '../base'
 import { LanguageToggle } from '../i18n'
 import { Icon } from '../icon'
 import { SearchToggle } from '../search'
@@ -50,21 +50,22 @@ export function isLinkActive(link: LinkItem, pathname: string): boolean {
 }
 
 export function NavLinks(props: { links?: Array<LinkItem>; class?: string }): JSX.Element {
-  const location = useLocation()
+  const pathname = usePathname()
+  const link = useLink()
   return (
     <Show when={props.links && props.links.length > 0}>
       <nav class={['ps-nav-links', props.class]} aria-label="Main">
         <For each={props.links}>
-          {(link) => (
+          {(item) => (
             <a
-              href={link.url}
+              href={item.external ? item.url : link(item.url)}
               class="ps-nav-link"
-              data-ps-active={isLinkActive(link, location.pathname) ? '' : undefined}
-              target={link.external ? '_blank' : undefined}
-              rel={link.external ? 'noreferrer noopener' : undefined}
+              data-ps-active={isLinkActive(item, pathname()) ? '' : undefined}
+              target={item.external ? '_blank' : undefined}
+              rel={item.external ? 'noreferrer noopener' : undefined}
             >
-              <Icon name={link.icon} />
-              {link.text}
+              <Icon name={item.icon} />
+              {item.text}
             </a>
           )}
         </For>
@@ -91,11 +92,12 @@ export function GithubLink(props: { url: string }): JSX.Element {
 export function Header(
   props: BaseLayoutProps & { title?: JSX.Element; before?: JSX.Element },
 ): JSX.Element {
+  const link = useLink()
   return (
     <header class="ps-header">
       <div class="ps-header-start">
         {props.before}
-        <a href={props.nav?.url ?? '/'} class="ps-header-title">
+        <a href={link(props.nav?.url ?? '/')} class="ps-header-title">
           {props.nav?.title ?? props.title}
         </a>
         <NavLinks links={props.links} class="ps-header-links" />

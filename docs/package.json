@@ -6,7 +6,8 @@
     "dev": "vite serve",
     "build": "vite build",
     "preview": "vite build && vite preview --outDir dist/client",
-    "typecheck": "tsrs --noEmit --fast"
+    "typecheck": "tsrs --noEmit --fast",
+    "build:pages": "vite build && node scripts/pages.mjs"
   },
   "dependencies": {
     "@iconify-json/lucide": "^1.2.169",

@@ -1,6 +1,7 @@
 import type { JSX } from '@solidjs/web'
 import { Show } from 'solid-js'
 
+import { useLink } from '../base'
 import { Icon } from '../icon'
 
 export function Cards(props: { children?: JSX.Element }): JSX.Element {
@@ -18,6 +19,7 @@ export interface CardProps {
 }
 
 export function Card(props: CardProps): JSX.Element {
+  const link = useLink()
   const body = (): JSX.Element => (
     <>
       <Show when={props.icon}>
@@ -38,7 +40,7 @@ export function Card(props: CardProps): JSX.Element {
     <Show when={props.href} fallback={<div class="ps-card">{body()}</div>}>
       {(href) => (
         <a
-          href={href()}
+          href={props.external ? href() : link(href())}
           class="ps-card"
           data-link=""
           target={props.external ? '_blank' : undefined}

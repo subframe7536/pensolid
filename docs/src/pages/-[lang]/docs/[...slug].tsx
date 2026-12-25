@@ -1,6 +1,6 @@
 import { dynamic, useHead } from '@solidjs/web'
 import { getOgImageUrl, localizePath } from 'pensolid/source'
-import { NotFound } from 'pensolid/ui'
+import { NotFound, withBase } from 'pensolid/ui'
 import { definePage } from 'solid-file-router'
 import { Show, createMemo } from 'solid-js'
 
@@ -35,7 +35,10 @@ export default definePage((props) => {
     ]
     if (current) {
       // OG images are generated for the default language.
-      const image = getOgImageUrl(localizePath(current.url, i18n.defaultLanguage, i18n))
+      const image = withBase(
+        getOgImageUrl(localizePath(current.url, i18n.defaultLanguage, i18n)),
+        import.meta.env.BASE_URL,
+      )
       tags.push({
         tag: 'meta' as const,
         key: 'property:og:image',

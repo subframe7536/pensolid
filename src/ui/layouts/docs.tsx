@@ -1,4 +1,3 @@
-import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { Collapsible } from 'brace-ui/collapsible'
 import { Dialog } from 'brace-ui/dialog'
@@ -6,6 +5,7 @@ import { For, Match, Show, Switch, createEffect, createMemo, createSignal } from
 
 import type { Folder, Item, Node, Root } from '../../page-tree/types'
 import { findPath, findRoot, flattenTree, getPageTreeRoots } from '../../page-tree/utils'
+import { useLink, usePathname } from '../base'
 import { TreeContext } from '../context'
 import { useI18n } from '../i18n'
 import { Icon } from '../icon'
@@ -37,9 +37,10 @@ function isActive(url: string, pathname: string): boolean {
 }
 
 function SidebarItem(props: { item: Item; pathname: string }): JSX.Element {
+  const link = useLink()
   return (
     <a
-      href={props.item.url}
+      href={props.item.external ? props.item.url : link(props.item.url)}
       class="ps-sidebar-item"
       data-ps-active={isActive(props.item.url, props.pathname) ? '' : undefined}
       aria-current={isActive(props.item.url, props.pathname) ? 'page' : undefined}
@@ -53,6 +54,7 @@ function SidebarItem(props: { item: Item; pathname: string }): JSX.Element {
 }
 
 function SidebarFolder(props: { folder: Folder; pathname: string; level: number }): JSX.Element {
+  const link = useLink()
   const containsActive = () => findPath([props.folder], props.pathname).length > 0
   return (
     <Show
@@ -85,7 +87,7 @@ function SidebarFolder(props: { folder: Folder; pathname: string; level: number 
           >
             {(index) => (
               <a
-                href={index().url}
+                href={link(index().url)}
                 class="ps-sidebar-item ps-sidebar-folder-link"
                 data-ps-active={isActive(index().url, props.pathname) ? '' : undefined}
               >
@@ -149,6 +151,7 @@ function tabUrl(folder: Folder): string | undefined {
 
 /** Switches between `root: true` folders, like sidebar tabs in Fumadocs. */
 function SidebarTabs(props: { roots: Array<Folder>; active: Folder | Root }): JSX.Element {
+  const link = useLink()
   return (
     <div class="ps-sidebar-tabs" role="list">
       <For each={props.roots}>
@@ -156,7 +159,7 @@ function SidebarTabs(props: { roots: Array<Folder>; active: Folder | Root }): JS
           <Show when={tabUrl(folder)}>
             {(url) => (
               <a
-                href={url()}
+                href={link(url())}
                 role="listitem"
                 class="ps-sidebar-tab"
                 data-ps-active={props.active === folder ? '' : undefined}
@@ -178,17 +181,18 @@ function SidebarTabs(props: { roots: Array<Folder>; active: Folder | Root }): JS
 }
 
 export function DocsLayout(props: DocsLayoutProps): JSX.Element {
-  const location = useLocation()
+  const pathname = usePathname()
+  const link = useLink()
   const i18n = useI18n()
   const [menuOpen, setMenuOpen] = createSignal(false)
   // Folders marked `root: true` get their own sidebar, like Fumadocs sidebar tabs.
-  const root = createMemo(() => findRoot(props.tree, location.pathname))
+  const root = createMemo(() => findRoot(props.tree, pathname()))
   const tabs = createMemo(() =>
     getPageTreeRoots(props.tree).filter((node): node is Folder => node !== props.tree),
   )
   // Close the mobile menu after navigating.
   createEffect(
-    () => location.pathname,
+    () => pathname(),
     () => {
       setMenuOpen(false)
     },
@@ -200,7 +204,7 @@ export function DocsLayout(props: DocsLayoutProps): JSX.Element {
         <SidebarTabs roots={tabs()} active={root()} />
       </Show>
       <nav aria-label="Docs">
-        <SidebarNodes nodes={root().children} pathname={location.pathname} level={0} />
+        <SidebarNodes nodes={root().children} pathname={pathname()} level={0} />
       </nav>
       {props.sidebarFooter}
     </>
@@ -240,7 +244,7 @@ export function DocsLayout(props: DocsLayoutProps): JSX.Element {
         />
         <aside class="ps-sidebar">
           <Show when={props.variant === 'notebook'}>
-            <a href={props.nav?.url ?? '/'} class="ps-sidebar-title">
+            <a href={link(props.nav?.url ?? '/')} class="ps-sidebar-title">
               {props.nav?.title ?? props.tree.name}
             </a>
           </Show>

@@ -103,7 +103,10 @@ export interface PensolidOptions {
    * `getOgImageUrl()`). Needs `sharp`.
    */
   og?: boolean | (OgOptions & ExtrasTarget)
-  /** Writes `sitemap.xml` from the prerendered pages. */
+  /**
+   * Writes `sitemap.xml` from the prerendered pages. `hostname` may carry the
+   * site base, e.g. `https://user.github.io/repo/`.
+   */
   sitemap?: { hostname: string; filename?: string }
 }
 
@@ -320,16 +323,21 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
       .toBuffer()
   }
 
+  let base = '/'
+
   return {
     name: 'pensolid:collections',
     enforce: 'pre',
+    configResolved(config) {
+      base = config.base
+    },
     async generateBundle() {
       if (this.environment.name !== 'client' || (!llms && !og)) {
         return
       }
       if (llms) {
         const pages = await extraPages(llms)
-        const { index, full } = buildLlms(pages, llms)
+        const { index, full } = buildLlms(pages, { base, ...llms })
         this.emitFile({ type: 'asset', fileName: 'llms.txt', source: index })
         this.emitFile({ type: 'asset', fileName: 'llms-full.txt', source: full })
         for (const page of pages) {
@@ -364,7 +372,7 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
         const send = async (): Promise<boolean> => {
           if (llms && (url === '/llms.txt' || url === '/llms-full.txt' || url.endsWith('.md'))) {
             const pages = await extraPages(llms)
-            const { index, full } = buildLlms(pages, llms)
+            const { index, full } = buildLlms(pages, { base, ...llms })
             const body =
               url === '/llms.txt'
                 ? index
@@ -520,7 +528,18 @@ export async function pensolid(options: PensolidOptions = {}): Promise<Array<Plu
   if (options.sitemap) {
     const ssg = router.ssg === true || router.ssg === undefined ? {} : router.ssg
     if (ssg !== false) {
-      router.ssg = { ...ssg, integrations: [...(ssg.integrations ?? []), sitemap(options.sitemap)] }
+      const site = options.sitemap.hostname.replace(/\/+$/, '')
+      router.ssg = {
+        ...ssg,
+        integrations: [
+          ...(ssg.integrations ?? []),
+          // Page paths are base-less; resolving `/x` against the hostname would drop its path.
+          sitemap({
+            ...options.sitemap,
+            entry: (page) => ({ loc: `${site}${page.path === '/' ? '/' : page.path}` }),
+          }),
+        ],
+      }
     }
   }
 

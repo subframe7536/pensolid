@@ -1,4 +1,3 @@
-import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { Popover } from 'brace-ui/popover'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
@@ -6,6 +5,7 @@ import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import type { BreadcrumbOptions } from '../breadcrumb'
 import { findNeighbour } from '../page-tree/utils'
 
+import { useLink, usePathname } from './base'
 import { PageBreadcrumb } from './components/breadcrumb'
 import { useTreeContext } from './context'
 import { useI18n } from './i18n'
@@ -181,15 +181,16 @@ export function TOCPopover(props: { items: ReadonlyArray<TOCItem> }): JSX.Elemen
 
 export function DocsFooter(): JSX.Element {
   const { tree } = useTreeContext()
-  const location = useLocation()
+  const pathname = usePathname()
+  const link = useLink()
   const i18n = useI18n()
-  const neighbours = createMemo(() => findNeighbour(tree(), location.pathname))
+  const neighbours = createMemo(() => findNeighbour(tree(), pathname()))
 
   return (
     <nav class="ps-footer" aria-label="Pagination">
       <Show when={neighbours().previous} fallback={<span />}>
         {(item) => (
-          <a href={item().url} class="ps-footer-link">
+          <a href={link(item().url)} class="ps-footer-link">
             <span class="ps-footer-label">{i18n.text().previousPage}</span>
             <span class="ps-footer-name">{item().name}</span>
           </a>
@@ -197,7 +198,7 @@ export function DocsFooter(): JSX.Element {
       </Show>
       <Show when={neighbours().next}>
         {(item) => (
-          <a href={item().url} class="ps-footer-link" data-next="">
+          <a href={link(item().url)} class="ps-footer-link" data-next="">
             <span class="ps-footer-label">{i18n.text().nextPage}</span>
             <span class="ps-footer-name">{item().name}</span>
           </a>

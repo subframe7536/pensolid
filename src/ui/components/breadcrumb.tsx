@@ -1,10 +1,10 @@
-import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { Breadcrumbs } from 'brace-ui/breadcrumbs'
 import { For, Show, createMemo } from 'solid-js'
 
 import { getBreadcrumbItems } from '../../breadcrumb'
 import type { BreadcrumbOptions } from '../../breadcrumb'
+import { useLink, usePathname } from '../base'
 import { useTreeContext } from '../context'
 
 /**
@@ -14,9 +14,10 @@ import { useTreeContext } from '../context'
  */
 export function PageBreadcrumb(props: BreadcrumbOptions): JSX.Element {
   const { tree } = useTreeContext()
-  const location = useLocation()
+  const pathname = usePathname()
+  const link = useLink()
   const items = createMemo(() =>
-    getBreadcrumbItems(location.pathname, tree(), {
+    getBreadcrumbItems(pathname(), tree(), {
       includeRoot: props.includeRoot ?? true,
       includePage: props.includePage,
     }),
@@ -37,7 +38,7 @@ export function PageBreadcrumb(props: BreadcrumbOptions): JSX.Element {
                 <Breadcrumbs.Item class="ps-breadcrumb-item">
                   <Show when={item.url} fallback={<span>{item.name}</span>}>
                     {(url) => (
-                      <Breadcrumbs.Link href={url()} class="ps-breadcrumb-link">
+                      <Breadcrumbs.Link href={link(url())} class="ps-breadcrumb-link">
                         {item.name}
                       </Breadcrumbs.Link>
                     )}

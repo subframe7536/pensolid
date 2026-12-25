@@ -1,4 +1,4 @@
-import { HomeLayout } from 'pensolid/ui'
+import { HomeLayout, withBase } from 'pensolid/ui'
 import { definePage, defineRoute } from 'solid-file-router'
 
 import { baseOptions } from '../layout.config'
@@ -15,7 +15,7 @@ export default definePage(() => (
         Fumadocs for Solid 2, built on brace-ui and solid-file-router.
       </p>
       <a
-        href="/docs"
+        href={withBase('/docs', import.meta.env.BASE_URL)}
         class="rounded-md bg-[var(--ps-primary)] px-4 py-2 text-sm font-medium text-[var(--ps-bg)] no-underline"
       >
         Read the docs

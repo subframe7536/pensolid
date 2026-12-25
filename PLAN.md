@@ -90,7 +90,10 @@ custom Source object               ─┘                                       
    - `pensolid({ llms, og, sitemap })`: `llms.txt`, `llms-full.txt`, per-page `.md`, OG images (sharp), `sitemap.xml`; also served by the dev server
    - `TypeTable` and `<AutoTypeTable path name />` (TypeScript compiler at build time)
    - `NotebookLayout` (`DocsLayout variant="notebook"`), `Banner`
-9. **Release**: docs site, `create-pensolid`, CI, bumpp
+9. **Release** (done, `create-pensolid` skipped)
+   - CI: QA (lint, format, typecheck), tests, docs build on every push and pull request
+   - docs deploy to GitHub Pages under `/pensolid/`: `RootProvider basePath` prefixes page-tree and layout links, the client router gets the base while prerendering stays at `/`; `scripts/pages.mjs` adds `.nojekyll` and `x/index.html` copies
+   - release: `pnpm release` (bumpp) tags `v*`, the Release workflow publishes to npm with provenance and writes the changelog
 
 ## Risks
 
