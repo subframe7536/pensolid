@@ -10,6 +10,7 @@ catalog:
   '@solidjs/web': ^2.0.6
   '@standard-schema/spec': ^1.1.0
   brace-ui: ^0.6.5
+  flexsearch: ^0.8.212
   npm-to-yarn: ^3.2.0
   pathe: ^2.0.3
   satteri: ^0.11.7

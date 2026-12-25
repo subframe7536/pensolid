@@ -43,6 +43,14 @@
       "types": "./dist/search/index.d.mts",
       "default": "./dist/search/index.mjs"
     },
+    "./search/orama": {
+      "types": "./dist/search/orama.d.mts",
+      "default": "./dist/search/orama.mjs"
+    },
+    "./search/flexsearch": {
+      "types": "./dist/search/flexsearch.d.mts",
+      "default": "./dist/search/flexsearch.mjs"
+    },
     "./breadcrumb": {
       "types": "./dist/breadcrumb/index.d.mts",
       "default": "./dist/breadcrumb/index.mjs"
@@ -118,6 +126,7 @@
     "@unocss/preset-wind4": "^66.15.0",
     "brace-ui": "catalog:",
     "bumpp": "^12.3.0",
+    "flexsearch": "catalog:",
     "jsdom": "^31.3.0",
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
@@ -136,6 +145,7 @@
     "@solidjs/web": "^2",
     "@unocss/core": ">=66",
     "brace-ui": ">=0.6.5",
+    "flexsearch": "^0.8.0",
     "satteri": "^0.11.7",
     "solid-file-router": "^1.1.0",
     "solid-js": "^2",
@@ -147,6 +157,9 @@
       "optional": true
     },
     "@solidjs/image": {
+      "optional": true
+    },
+    "flexsearch": {
       "optional": true
     }
   },

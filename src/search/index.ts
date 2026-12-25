@@ -76,77 +76,87 @@ export function buildSearchDocuments(
   return docs
 }
 
+/**
+ * Text an engine should index for a document. Only page entries carry the
+ * page title, so a title match returns the page instead of every section.
+ */
+export function indexedFields(doc: SearchDocument): { title: string; content: string } {
+  return { title: doc.type === 'page' ? doc.title : '', content: doc.content }
+}
+
+/**
+ * Builds an index from the documents and returns a query function. The query
+ * function returns matching documents, best match first. pensolid ships
+ * `pensolid/search/orama` (default) and `pensolid/search/flexsearch`; any other
+ * library works the same way.
+ */
+export type SearchEngine = (
+  documents: Array<SearchDocument>,
+) => Promise<(query: string, limit: number) => Promise<Array<SearchDocument>>>
+
 export interface StaticSearchOptions {
-  /** Max results before grouping. @default 40 */
+  /**
+   * Returns the index and query implementation. Called on the first query, so
+   * a dynamic import keeps the engine out of the initial bundle:
+   * `() => import('pensolid/search/flexsearch').then((m) => m.flexsearchEngine())`.
+   *
+   * @default () => import('pensolid/search/orama').then((m) => m.oramaEngine())
+   */
+  engine?: () => SearchEngine | Promise<SearchEngine>
+  /** Max matches before grouping. @default 40 */
   limit?: number
 }
 
 /**
- * Client-side search over a static index, like Fumadocs' static search with
- * Orama. Documents and Orama load on the first query.
+ * Groups matches under their page, keeping the order of each page's best
+ * match. Every page gets a `page` entry, followed by its heading and text hits.
+ */
+export function groupResults(hits: ReadonlyArray<SearchDocument>): Array<SearchResult> {
+  const groups = new Map<string, Array<SearchResult>>()
+  for (const doc of hits) {
+    let group = groups.get(doc.page)
+    if (!group) {
+      group = [{ id: doc.page, type: 'page', url: doc.page, content: doc.title }]
+      groups.set(doc.page, group)
+    }
+    if (doc.type !== 'page') {
+      group.push({ id: doc.id, type: doc.type, url: doc.url, content: doc.content })
+    }
+  }
+  return [...groups.values()].flat()
+}
+
+async function defaultEngine(): Promise<SearchEngine> {
+  const { oramaEngine } = await import('./orama')
+  return oramaEngine()
+}
+
+/**
+ * Client-side search over a static index, like Fumadocs' static search.
+ * Documents and the engine load on the first query.
  */
 export function createStaticSearch(
   load: () => Promise<Array<SearchDocument>>,
   options: StaticSearchOptions = {},
 ): SearchClient {
-  let ready: Promise<(query: string) => Promise<Array<SearchResult>>> | undefined
+  let ready: Promise<(query: string, limit: number) => Promise<Array<SearchDocument>>> | undefined
 
-  const init = async (): Promise<(query: string) => Promise<Array<SearchResult>>> => {
-    const [{ create, insertMultiple, search }, documents] = await Promise.all([
-      import('@orama/orama'),
-      load(),
-    ])
-    const db = create({
-      schema: { type: 'string', page: 'string', title: 'string', content: 'string', url: 'string' },
-    })
-    await insertMultiple(db, documents)
-    const titles = new Map(documents.map((doc) => [doc.page, doc.title]))
-
-    return async (query) => {
-      const term = query.trim()
-      if (!term) {
-        return []
-      }
-      const result = await search(db, {
-        term,
-        properties: ['content', 'title'],
-        boost: { title: 2 },
-        tolerance: 1,
-        limit: options.limit ?? 40,
-      })
-      // Group hits under their page, keeping the order of each page's best hit.
-      const groups = new Map<string, Array<SearchResult>>()
-      for (const hit of result.hits) {
-        const doc = hit.document
-        let group = groups.get(doc.page)
-        if (!group) {
-          group = [
-            {
-              id: doc.page,
-              type: 'page',
-              url: doc.page,
-              content: titles.get(doc.page) ?? doc.title,
-            },
-          ]
-          groups.set(doc.page, group)
-        }
-        if (doc.type !== 'page') {
-          group.push({
-            id: String(doc.id),
-            type: doc.type === 'heading' ? 'heading' : 'text',
-            url: doc.url,
-            content: doc.content,
-          })
-        }
-      }
-      return [...groups.values()].flat()
-    }
+  const init = async (): Promise<
+    (query: string, limit: number) => Promise<Array<SearchDocument>>
+  > => {
+    const [engine, documents] = await Promise.all([(options.engine ?? defaultEngine)(), load()])
+    return engine(documents)
   }
 
   return {
     async search(query) {
+      const term = query.trim()
+      if (!term) {
+        return []
+      }
       ready ??= init()
-      return (await ready)(query)
+      const query_ = await ready
+      return groupResults(await query_(term, options.limit ?? 40))
     },
   }
 }

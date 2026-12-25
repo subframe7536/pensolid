@@ -75,7 +75,9 @@ custom Source object               ─┘                                       
    - prebuilt `pensolid/style.css` (preset compiled with `presetWind4()`) for apps without UnoCSS
 5. **Search** (done)
    - build-time structured data per page (`pensolid:search`), heading ids match the rendered ones
-   - `pensolid/search`: `createSearchFromSource()` / `createStaticSearch()` with Orama, loaded on the first query, results grouped by page
+   - `pensolid/search`: `createSearchFromSource()` / `createStaticSearch()` over the static index, loaded on the first query, results grouped by page
+   - pluggable engines: `pensolid/search/orama` (default), `pensolid/search/flexsearch` (optional `flexsearch` peer), or any `SearchEngine` function
+   - custom clients: any `{ search(query) }` object (hosted service, own API) works with `RootProvider`
    - `SearchDialog` with ⌘K / Ctrl+K / `/`, arrow keys and Enter; `RootProvider search={...}`
 6. **Remote sources**: config API, virtual `.mdx` modules, cache, HMR/refresh in dev
 7. **i18n**: `dir` and `dot` parsers (`page.zh.mdx`), `getPageTree(lang)`, language switch, `/[lang]/docs` routes

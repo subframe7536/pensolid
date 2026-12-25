@@ -1,3 +1,5 @@
+import { flexsearchEngine } from './flexsearch'
+import { oramaEngine } from './orama'
 import { defaultSlugify, structure } from './structure'
 
 import { buildSearchDocuments, createStaticSearch } from './index'
@@ -27,20 +29,30 @@ describe('structure', () => {
   })
 })
 
-describe('static search', () => {
+const pages = [
+  {
+    url: '/docs/install',
+    title: 'Installation',
+    structured: {
+      headings: [{ id: 'vite', content: 'Configure Vite' }],
+      contents: [{ heading: 'vite', content: 'Add the pensolid plugin to Vite.' }],
+    },
+  },
+  {
+    url: '/docs/other',
+    title: 'Other',
+    description: 'Nothing here',
+    structured: { headings: [], contents: [{ content: 'Unrelated text.' }] },
+  },
+]
+
+describe.each([
+  ['orama', () => oramaEngine()],
+  ['flexsearch', () => flexsearchEngine()],
+])('static search with %s', (_, engine) => {
+  const client = createStaticSearch(async () => buildSearchDocuments(pages), { engine })
+
   it('groups hits under their page', async () => {
-    const docs = buildSearchDocuments([
-      {
-        url: '/docs/install',
-        title: 'Installation',
-        structured: {
-          headings: [{ id: 'vite', content: 'Configure Vite' }],
-          contents: [{ heading: 'vite', content: 'Add the pensolid plugin to Vite.' }],
-        },
-      },
-      { url: '/docs/other', title: 'Other', description: 'Nothing here' },
-    ])
-    const client = createStaticSearch(async () => docs)
     const results = await client.search('vite')
     expect(results[0]).toEqual({
       id: '/docs/install',
@@ -55,6 +67,30 @@ describe('static search', () => {
       ]),
     )
     expect(results.some((r) => r.url === '/docs/other')).toBe(false)
+  })
+
+  it('matches page titles without listing every section', async () => {
+    const results = await client.search('other')
+    expect(results).toEqual([
+      { id: '/docs/other', type: 'page', url: '/docs/other', content: 'Other' },
+    ])
     expect(await client.search('  ')).toEqual([])
+  })
+})
+
+describe('custom search engine', () => {
+  it('uses the returned matches as-is', async () => {
+    const seen: Array<string> = []
+    const client = createStaticSearch(async () => buildSearchDocuments(pages), {
+      engine: () => async (docs) => async (term) => {
+        seen.push(term)
+        return docs.filter((doc) => doc.type === 'text' && doc.content.includes('Unrelated'))
+      },
+    })
+    expect(await client.search('anything')).toEqual([
+      { id: '/docs/other', type: 'page', url: '/docs/other', content: 'Other' },
+      { id: '/docs/other:0', type: 'text', url: '/docs/other', content: 'Unrelated text.' },
+    ])
+    expect(seen).toEqual(['anything'])
   })
 })

@@ -30,6 +30,9 @@ catalogs:
     brace-ui:
       specifier: ^0.6.5
       version: 0.6.5
+    flexsearch:
+      specifier: ^0.8.212
+      version: 0.8.212
     npm-to-yarn:
       specifier: ^3.2.0
       version: 3.2.0
@@ -114,6 +117,9 @@ importers:
       bumpp:
         specifier: ^12.3.0
         version: 12.3.0
+      flexsearch:
+        specifier: 'catalog:'
+        version: 0.8.212
       jsdom:
         specifier: ^31.3.0
         version: 31.3.0
@@ -171,6 +177,9 @@ importers:
       brace-ui:
         specifier: 'catalog:'
         version: 0.6.5(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)
+      flexsearch:
+        specifier: 'catalog:'
+        version: 0.8.212
       pensolid:
         specifier: workspace:*
         version: link:..
@@ -1225,6 +1234,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  flexsearch@0.8.212:
+    resolution: {integrity: sha512-wSyJr1GUWoOOIISRu+X2IXiOcVfg9qqBRyCPRUdLMIGJqPzMo+jMRlvE83t14v1j0dRMEaBbER/adQjp6Du2pw==}
 
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
@@ -2686,6 +2698,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  flexsearch@0.8.212: {}
 
   fsevents@2.3.3:
     optional: true
