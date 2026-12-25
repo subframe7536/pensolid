@@ -2,6 +2,12 @@ import { dynamic } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
 import { Show, omit } from 'solid-js'
 
+import { Callout } from './components/callout'
+import { Card, Cards } from './components/card'
+import { CodeBlock } from './components/codeblock'
+import { Step, Steps } from './components/steps'
+import { Tab, Tabs } from './components/tabs'
+
 type HeadingTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 type HeadingProps = JSX.HTMLAttributes<HTMLHeadingElement>
 
@@ -29,6 +35,14 @@ function anchored(tag: HeadingTag) {
  * `useMDXComponents()` in `mdx-components.tsx`.
  */
 export const defaultMdxComponents = {
+  Callout,
+  Card,
+  Cards,
+  CodeBlock,
+  Step,
+  Steps,
+  Tab,
+  Tabs,
   h2: anchored('h2'),
   h3: anchored('h3'),
   h4: anchored('h4'),

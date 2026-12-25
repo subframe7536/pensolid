@@ -2,8 +2,10 @@ import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 
+import type { BreadcrumbOptions } from '../breadcrumb'
 import { findNeighbour } from '../page-tree/utils'
 
+import { PageBreadcrumb } from './components/breadcrumb'
 import { useTreeContext } from './context'
 
 /** Heading entry, same shape as `MdxHeading` from `solid-file-router/mdx`. */
@@ -17,6 +19,8 @@ export interface DocsPageProps {
   toc?: ReadonlyArray<TOCItem>
   /** Render prev/next links from the page tree. @default true */
   footer?: boolean
+  /** Breadcrumb above the content; `false` hides it. @default true */
+  breadcrumb?: boolean | BreadcrumbOptions
   children?: JSX.Element
 }
 
@@ -119,6 +123,9 @@ export function DocsPage(props: DocsPageProps): JSX.Element {
   return (
     <div class="ps-page">
       <article class="ps-article">
+        <Show when={props.breadcrumb !== false}>
+          <PageBreadcrumb {...(typeof props.breadcrumb === 'object' ? props.breadcrumb : {})} />
+        </Show>
         {props.children}
         <Show when={props.footer !== false}>
           <DocsFooter />

@@ -2,12 +2,16 @@ packages:
   - docs
 
 catalog:
+  '@shikijs/transformers': ^4.8.2
   '@solidjs/router': ^2.0.1
   '@solidjs/vite-plugin': ^3.0.1
   '@solidjs/web': ^2.0.6
+  '@standard-schema/spec': ^1.1.0
   brace-ui: ^0.6.5
+  npm-to-yarn: ^3.2.0
   pathe: ^2.0.3
   satteri: ^0.11.7
+  shiki: ^4.8.2
   solid-file-router: ^1.1.0
   solid-js: ^2.0.6
   tinyglobby: ^0.2.17

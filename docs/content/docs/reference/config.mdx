@@ -1,0 +1,27 @@
+---
+title: source.config.ts
+description: Collections and MDX options.
+---
+
+## defineDocs
+
+```ts
+import { defineDocs } from 'pensolid/config'
+import { z } from 'zod'
+
+export const docs = defineDocs({
+  dir: 'content/docs',
+  docs: { schema: z.object({ title: z.string(), description: z.string().optional() }) },
+})
+```
+
+Any [Standard Schema](https://standardschema.dev) library works. Frontmatter is
+validated at build time and the schema output becomes `page.data`.
+
+## defineConfig
+
+| Option                      | Default                                      |
+| --------------------------- | -------------------------------------------- |
+| `mdxOptions.codeHighlight`  | `{ themes: { light: 'github-light', ... } }` |
+| `mdxOptions.callout`        | `true`                                       |
+| `mdxOptions.packageInstall` | `true`                                       |

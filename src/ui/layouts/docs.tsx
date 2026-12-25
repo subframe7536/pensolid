@@ -4,8 +4,9 @@ import { Collapsible } from 'brace-ui/collapsible'
 import { For, Match, Show, Switch, createMemo } from 'solid-js'
 
 import type { Folder, Item, Node, Root } from '../../page-tree/types'
-import { findPath, findRoot } from '../../page-tree/utils'
+import { findPath, findRoot, flattenTree, getPageTreeRoots } from '../../page-tree/utils'
 import { TreeContext } from '../context'
+import { Icon } from '../icon'
 import { ThemeToggle } from '../theme'
 
 export interface NavOptions {
@@ -41,6 +42,7 @@ function SidebarItem(props: { item: Item; pathname: string }): JSX.Element {
       target={props.item.external ? '_blank' : undefined}
       rel={props.item.external ? 'noreferrer noopener' : undefined}
     >
+      <Icon name={props.item.icon} />
       {props.item.name}
     </a>
   )
@@ -70,7 +72,12 @@ function SidebarFolder(props: { folder: Folder; pathname: string; level: number 
         <div class="ps-sidebar-folder-header">
           <Show
             when={props.folder.index}
-            fallback={<span class="ps-sidebar-folder-label">{props.folder.name}</span>}
+            fallback={
+              <span class="ps-sidebar-folder-label">
+                <Icon name={props.folder.icon} />
+                {props.folder.name}
+              </span>
+            }
           >
             {(index) => (
               <a
@@ -78,6 +85,7 @@ function SidebarFolder(props: { folder: Folder; pathname: string; level: number 
                 class="ps-sidebar-item ps-sidebar-folder-link"
                 data-ps-active={isActive(index().url, props.pathname) ? '' : undefined}
               >
+                <Icon name={props.folder.icon} />
                 {props.folder.name}
               </a>
             )}
@@ -108,7 +116,12 @@ function SidebarNodes(props: { nodes: Array<Node>; pathname: string; level: numb
         {(node) => (
           <Switch>
             <Match when={node.type === 'separator' && node}>
-              {(separator) => <p class="ps-sidebar-separator">{separator().name}</p>}
+              {(separator) => (
+                <p class="ps-sidebar-separator">
+                  <Icon name={separator().icon} />
+                  {separator().name}
+                </p>
+              )}
             </Match>
             <Match when={node.type === 'folder' && node}>
               {(folder) => (
@@ -125,10 +138,48 @@ function SidebarNodes(props: { nodes: Array<Node>; pathname: string; level: numb
   )
 }
 
+/** First page a sidebar tab should link to. */
+function tabUrl(folder: Folder): string | undefined {
+  return folder.index?.url ?? flattenTree(folder.children).find((item) => !item.external)?.url
+}
+
+/** Switches between `root: true` folders, like sidebar tabs in Fumadocs. */
+function SidebarTabs(props: { roots: Array<Folder>; active: Folder | Root }): JSX.Element {
+  return (
+    <div class="ps-sidebar-tabs" role="list">
+      <For each={props.roots}>
+        {(folder) => (
+          <Show when={tabUrl(folder)}>
+            {(url) => (
+              <a
+                href={url()}
+                role="listitem"
+                class="ps-sidebar-tab"
+                data-ps-active={props.active === folder ? '' : undefined}
+              >
+                <Icon name={folder.icon} />
+                <span class="ps-sidebar-tab-text">
+                  <span class="ps-sidebar-tab-name">{folder.name}</span>
+                  <Show when={folder.description}>
+                    <span class="ps-sidebar-tab-description">{folder.description}</span>
+                  </Show>
+                </span>
+              </a>
+            )}
+          </Show>
+        )}
+      </For>
+    </div>
+  )
+}
+
 export function DocsLayout(props: DocsLayoutProps): JSX.Element {
   const location = useLocation()
   // Folders marked `root: true` get their own sidebar, like Fumadocs sidebar tabs.
   const root = createMemo(() => findRoot(props.tree, location.pathname))
+  const tabs = createMemo(() =>
+    getPageTreeRoots(props.tree).filter((node): node is Folder => node !== props.tree),
+  )
 
   return (
     <TreeContext value={{ tree: () => props.tree }}>
@@ -142,6 +193,9 @@ export function DocsLayout(props: DocsLayoutProps): JSX.Element {
           </div>
         </header>
         <aside class="ps-sidebar">
+          <Show when={tabs().length > 0}>
+            <SidebarTabs roots={tabs()} active={root()} />
+          </Show>
           <nav aria-label="Docs">
             <SidebarNodes nodes={root().children} pathname={location.pathname} level={0} />
           </nav>

@@ -1,6 +1,6 @@
 import solid from '@solidjs/vite-plugin'
 import uno from '@subf/unocss/vite'
-import { defineDocs, pensolid } from 'pensolid/vite'
+import { pensolid } from 'pensolid/vite'
 import { defineConfig } from 'vite'
 
 import unocfg from './unocss.config.ts'
@@ -9,10 +9,8 @@ export default defineConfig({
   plugins: [
     uno(unocfg),
     solid({ start: true, ssr: true }),
+    // Collections and MDX options come from `source.config.ts`.
     pensolid({
-      collections: {
-        docs: defineDocs({ dir: 'content/docs' }),
-      },
       router: {
         output: 'routes.d.ts',
         eager: ['/'],

@@ -2,7 +2,9 @@ import solid from '@solidjs/vite-plugin'
 import { defineConfig } from 'tsdown'
 
 const nodeEntries = {
+  'breadcrumb/index': './src/breadcrumb/index.ts',
   'config/index': './src/config/index.ts',
+  'mdx-plugins/index': './src/mdx-plugins/index.ts',
   'page-tree/index': './src/page-tree/index.ts',
   'source/index': './src/source/index.ts',
   'unocss/index': './src/unocss/index.ts',

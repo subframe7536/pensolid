@@ -1,0 +1,68 @@
+---
+title: Markdown
+description: Code blocks, callouts, tabs and cards.
+icon: i-lucide-pen-line
+---
+
+## Code blocks
+
+Fences are highlighted with Shiki at build time. Add a title in the meta string
+and use Shiki notation comments for highlights and diffs.
+
+```tsx title="counter.tsx" {3}
+import { createSignal } from 'solid-js'
+
+export function Counter() {
+  const [count, setCount] = createSignal(0) // [!code highlight]
+  return <button onClick={() => setCount(count() + 1)}>{count()}</button> // [!code ++]
+}
+```
+
+## Callouts
+
+> [!NOTE]
+> GitHub alert syntax works.
+
+:::warning[Careful]
+So does the `:::` syntax, with an optional title.
+:::
+
+:::tip
+Times like 10:30 and `a:b` in text are left alone.
+:::
+
+## Package install
+
+````md
+```npm
+npm i pensolid
+```
+````
+
+```npm
+npm i pensolid
+```
+
+## Tabs
+
+<Tabs items={['Solid', 'Vite']}>
+  <Tab value="Solid">Fine-grained reactivity.</Tab>
+  <Tab value="Vite">Fast dev server and build.</Tab>
+</Tabs>
+
+## Cards
+
+<Cards>
+  <Card
+    title="Installation"
+    href="/docs/guide/installation"
+    icon="i-lucide-download"
+    description="Set up a project."
+  />
+  <Card
+    title="loader()"
+    href="/docs/reference/loader"
+    icon="i-lucide-code"
+    description="Build the page tree."
+  />
+</Cards>

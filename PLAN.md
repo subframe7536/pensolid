@@ -55,8 +55,18 @@ custom Source object               ─┘                                       
    - `pensolid/vite`: `pensolid()` plugin with `pensolid:collections` for local content
    - minimal `DocsLayout` (sidebar), `DocsPage` (TOC), UnoCSS preset
    - goal: `docs` builds to static HTML with a sidebar from `meta.json` and MDX content
-2. **Core completion**: frontmatter/meta schema validation (Standard Schema), breadcrumb, prev/next, `findNeighbour`, icons, `root` folders (sidebar tabs), `...rest`/`!exclude`/`---separator---` in `meta.json`
-3. **MDX plugins**: Shiki code blocks (title, highlight, diff, focus, dual theme), callouts (`:::note`, `> [!NOTE]`), package-manager install tabs, steps, image size, structure extraction for search
+2. **Core completion** (done)
+   - `source.config.ts` with `defineDocs()` / `defineConfig()`, loaded through Vite's `runnerImport`; dev server restarts when it changes
+   - frontmatter and `meta.json` validation with any Standard Schema library, or built-in type checks; generated types infer `page.data` from the schema
+   - `pensolid/breadcrumb` (`getBreadcrumbItems`) and `PageBreadcrumb`
+   - icons: names from frontmatter / `meta.json` render as UnoCSS icon classes by default (`RootProvider` `icon` to override)
+   - sidebar tabs for `root: true` folders
+3. **MDX plugins** (done, except images and search structure)
+   - Shiki code blocks: dual theme, `title="..."`, `{1,3-4}` meta highlights, `// [!code highlight|++|--|focus|word]` notation, copy button
+   - callouts from `> [!NOTE]` and `:::note[Title]` ... `:::`
+   - ` ```npm ` fences become npm/pnpm/yarn/bun tabs, synced and remembered across the site
+   - MDX components: `Callout`, `CodeBlock`, `Tabs`/`Tab`, `Steps`/`Step`, `Cards`/`Card`
+   - not done yet: image size / local image imports (needs import injection into compiled MDX) and search structure extraction (moved to phase 5)
 4. **UI v1**: `RootProvider`, `DocsLayout` (sidebar, mobile drawer, nav, theme toggle), `DocsPage` (TOC + mobile TOC popover, breadcrumb, footer, edit link), `HomeLayout`, MDX components, prebuilt CSS
 5. **Search**: build-time Orama index, search dialog (`dialog` + `autocomplete`), keyboard shortcut
 6. **Remote sources**: config API, virtual `.mdx` modules, cache, HMR/refresh in dev
@@ -70,4 +80,6 @@ custom Source object               ─┘                                       
 - solid-file-router `?pick=` splitting: `route` and component exports are separate module instances, so state must live in imported modules.
 - Interactive JSX inside MDX: default `jsx: false` mode needs accessors passed as `{count}`; evaluate `jsx: true`.
 - Nesting an extra `<Loading>` around the lazy MDX body in the catch-all route made hydration render the prerendered body a second time (Solid 2.0.6). The route renders the body without it for now; revisit for loading states.
+- Satteri 0.11.7 `features.directive` also enables text directives, which eat text like `10:30` and `a:b`. The callout plugin parses `:::` blocks itself instead of enabling directives.
+- The default MDX runtime (`jsx: false`) creates children before their parent, so components that read a parent's context (like `Tab` inside `Tabs`) must defer rendering by returning a function.
 - Satteri `^0.11` is what solid-file-router peers on; Satteri `0.12` exists but is not yet supported upstream.

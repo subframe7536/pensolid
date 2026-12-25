@@ -36,9 +36,17 @@
       "types": "./dist/page-tree/index.d.mts",
       "default": "./dist/page-tree/index.mjs"
     },
+    "./breadcrumb": {
+      "types": "./dist/breadcrumb/index.d.mts",
+      "default": "./dist/breadcrumb/index.mjs"
+    },
     "./config": {
       "types": "./dist/config/index.d.mts",
       "default": "./dist/config/index.mjs"
+    },
+    "./mdx-plugins": {
+      "types": "./dist/mdx-plugins/index.d.mts",
+      "default": "./dist/mdx-plugins/index.mjs"
     },
     "./vite": {
       "types": "./dist/vite/index.d.mts",
@@ -78,13 +86,17 @@
     "release": "pnpm build && pnpm qa && pnpm test && bumpp"
   },
   "dependencies": {
+    "@shikijs/transformers": "catalog:",
+    "npm-to-yarn": "catalog:",
     "pathe": "catalog:",
+    "shiki": "catalog:",
     "tinyglobby": "catalog:"
   },
   "devDependencies": {
     "@solidjs/router": "catalog:",
     "@solidjs/vite-plugin": "catalog:",
     "@solidjs/web": "catalog:",
+    "@standard-schema/spec": "catalog:",
     "@subf/config": "^0.7.1",
     "@types/node": "^24.19.2",
     "@unocss/core": "^66.6.0",
@@ -118,5 +130,5 @@
       "optional": true
     }
   },
-  "packageManager": "pnpm@12.28.0"
+  "packageManager": "pnpm@10.28.0"
 }

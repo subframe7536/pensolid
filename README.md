@@ -10,6 +10,8 @@ Work in progress. See [PLAN.md](./PLAN.md) for the roadmap and `docs/` for a wor
 
 ## Development
 
+Uses pnpm 10.28.0 (`packageManager` in `package.json`).
+
 ```bash
 pnpm install
 pnpm build        # build the package (the docs site uses the built output)

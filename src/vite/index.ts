@@ -1,35 +1,57 @@
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 import path from 'pathe'
 import { fileRouter } from 'solid-file-router/plugin'
 import type { FileRouterPluginOption, MdxOptions } from 'solid-file-router/plugin'
+import { runnerImport } from 'vite'
 import type { Plugin, PluginOption, ViteDevServer } from 'vite'
 
 import { defineDocs } from '../config'
-import type { DocsCollectionDefinition } from '../config'
+import type { DocsCollectionDefinition, PensolidConfig, PensolidMdxOptions } from '../config'
+import { createMdxOptions } from '../mdx-plugins'
 
 import { renderCollectionsModule, renderCollectionsTypes, scanCollection } from './collections'
 
-export { defineDocs } from '../config'
-export type { DocsCollectionConfig, DocsCollectionDefinition } from '../config'
+export { defineConfig, defineDocs } from '../config'
+export type {
+  DocsCollectionConfig,
+  DocsCollectionDefinition,
+  PensolidConfig,
+  PensolidMdxOptions,
+} from '../config'
 
 export interface PensolidOptions {
   /**
-   * Content collections exposed by `pensolid:collections`, keyed by export name.
+   * Project root used to find the config file and resolve paths. Match Vite's
+   * `root` when it differs from the working directory.
    *
-   * @default { docs: defineDocs({ dir: 'content/docs' }) }
+   * @default process.cwd()
    */
-  collections?: Record<string, DocsCollectionDefinition>
+  root?: string
   /**
-   * Generated type declarations for `pensolid:collections`, resolved against
-   * the Vite root. `false` disables generation.
+   * Config file exporting `defineDocs()` collections (named exports) and an
+   * optional `defineConfig()` default export, like Fumadocs' `source.config.ts`.
+   * Ignored when the file does not exist.
+   *
+   * @default 'source.config.ts'
+   */
+  configPath?: string
+  /** Inline collections, used when there is no config file. */
+  collections?: Record<string, DocsCollectionDefinition>
+  /** Inline MDX options, merged under the config file's `mdxOptions`. */
+  mdxOptions?: PensolidMdxOptions
+  /**
+   * Generated type declarations for `pensolid:collections`. `false` disables
+   * generation.
    *
    * @default 'src/collections.d.ts'
    */
   types?: string | false
   /**
    * Options passed to `fileRouter()` from `solid-file-router/plugin`. MDX is
-   * always enabled; `mdx` options are merged over pensolid's defaults.
+   * always enabled; `mdx` options (raw Satteri plugins, headings, ...) are
+   * merged with pensolid's.
    */
   router?: Omit<FileRouterPluginOption, 'mdx'> & { mdx?: MdxOptions }
 }
@@ -38,23 +60,43 @@ const VIRTUAL_ID = 'pensolid:collections'
 const RESOLVED_ID = `\0${VIRTUAL_ID}`
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
 
-export function createMdxOptions(user: MdxOptions = {}): MdxOptions {
-  return {
-    ...user,
-    features: { gfm: true, frontmatter: true, ...user.features },
-    headings: user.headings ?? { minDepth: 2, maxDepth: 3, injectIds: true },
-  }
+function isCollection(value: unknown): value is DocsCollectionDefinition {
+  return typeof value === 'object' && value !== null && 'type' in value && value.type === 'docs'
 }
 
-function collectionsPlugin(options: PensolidOptions): Plugin {
-  const collections = options.collections ?? { docs: defineDocs({ dir: 'content/docs' }) }
+interface LoadedConfig {
+  file?: string
+  collections: Record<string, DocsCollectionDefinition>
+  config: PensolidConfig
+}
+
+async function loadConfig(options: PensolidOptions, root: string): Promise<LoadedConfig> {
+  const file = path.resolve(root, options.configPath ?? 'source.config.ts')
+  if (!existsSync(file)) {
+    return {
+      collections: options.collections ?? { docs: defineDocs({ dir: 'content/docs' }) },
+      config: {},
+    }
+  }
+  const { module } = await runnerImport<Record<string, unknown>>(file, { root, configFile: false })
+  const collections: Record<string, DocsCollectionDefinition> = {}
+  for (const [name, value] of Object.entries(module)) {
+    if (isCollection(value)) {
+      collections[name] = value
+    }
+  }
+  const config = (module.default ?? {}) as PensolidConfig
+  return { file, collections, config }
+}
+
+function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root: string): Plugin {
+  const { collections } = loaded
   for (const name of Object.keys(collections)) {
     if (!IDENTIFIER.test(name)) {
       throw new Error(`[pensolid] Collection name "${name}" must be a valid JS identifier`)
     }
   }
 
-  let root = process.cwd()
   let server: ViteDevServer | undefined
   let cached: string | undefined
 
@@ -72,7 +114,12 @@ function collectionsPlugin(options: PensolidOptions): Plugin {
       return
     }
     const file = path.resolve(root, options.types ?? 'src/collections.d.ts')
-    const contents = renderCollectionsTypes(Object.keys(collections))
+    let configImport: string | undefined
+    if (loaded.file) {
+      const relative = path.relative(path.dirname(file), loaded.file).replace(/\.[cm]?[jt]s$/, '')
+      configImport = relative.startsWith('.') ? relative : `./${relative}`
+    }
+    const contents = renderCollectionsTypes(Object.keys(collections), configImport)
     const existing = await readFile(file, 'utf8').catch(() => undefined)
     if (existing !== contents) {
       await mkdir(path.dirname(file), { recursive: true })
@@ -82,24 +129,27 @@ function collectionsPlugin(options: PensolidOptions): Plugin {
 
   function isInCollection(file: string): boolean {
     const normalized = path.normalize(file)
-    return Object.values(collections).some((collection) => {
-      const dir = path.resolve(root, collection.dir)
-      return normalized.startsWith(`${dir}/`)
-    })
+    return Object.values(collections).some((collection) =>
+      normalized.startsWith(`${path.resolve(root, collection.dir)}/`),
+    )
   }
 
   return {
     name: 'pensolid:collections',
     enforce: 'pre',
-    configResolved(config) {
-      root = config.root
-    },
     async buildStart() {
       await writeTypes()
     },
     configureServer(devServer) {
       server = devServer
+      if (loaded.file) {
+        devServer.watcher.add(loaded.file)
+      }
       const onChange = async (file: string): Promise<void> => {
+        if (loaded.file && path.normalize(file) === loaded.file) {
+          await devServer.restart()
+          return
+        }
         if (!isInCollection(file)) {
           return
         }
@@ -118,7 +168,9 @@ function collectionsPlugin(options: PensolidOptions): Plugin {
       }
       const listener = (file: string): void => {
         onChange(file).catch((error: unknown) => {
-          devServer.config.logger.error(`[pensolid] Failed to update collections: ${String(error)}`)
+          devServer.config.logger.error(
+            `[pensolid] ${error instanceof Error ? error.message : String(error)}`,
+          )
         })
       }
       devServer.watcher.on('add', listener)
@@ -148,9 +200,16 @@ function collectionsPlugin(options: PensolidOptions): Plugin {
 
 /**
  * pensolid Vite preset: content collections plus `solid-file-router` with MDX
- * enabled. Keep `@solidjs/vite-plugin` in your Vite config.
+ * and pensolid's Satteri plugins. Keep `@solidjs/vite-plugin` in your Vite
+ * config.
  */
-export function pensolid(options: PensolidOptions = {}): Array<PluginOption> {
+export async function pensolid(options: PensolidOptions = {}): Promise<Array<PluginOption>> {
+  const root = path.resolve(options.root ?? process.cwd())
+  const loaded = await loadConfig(options, root)
   const { mdx, ...router } = options.router ?? {}
-  return [collectionsPlugin(options), fileRouter({ ...router, mdx: createMdxOptions(mdx) })]
+  const mdxOptions = { ...options.mdxOptions, ...loaded.config.mdxOptions }
+  return [
+    collectionsPlugin(options, loaded, root),
+    fileRouter({ ...router, mdx: createMdxOptions(mdxOptions, mdx) }),
+  ]
 }
