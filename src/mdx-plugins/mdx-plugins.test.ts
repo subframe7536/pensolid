@@ -5,6 +5,7 @@ import { createCalloutPlugin } from './callout'
 import { createCodePlugin, parseCodeTitle } from './code'
 import { createImagePlugin, isLocalImage } from './image'
 import { toPackageManagerCommands } from './package-install'
+import { createTypeTablePlugin, getTypeTable } from './type-table'
 
 async function compile(
   source: string,
@@ -100,4 +101,36 @@ describe('image plugin', () => {
     expect(isLocalImage('data:image/png;base64,xx')).toBe(false)
     expect(isLocalImage('./a.svg')).toBe(false)
   })
+})
+
+describe('type table', () => {
+  const fixture = new URL('./fixtures/props.ts', import.meta.url).pathname
+
+  it('reads properties with docs, defaults and flags', async () => {
+    const table = await getTypeTable(fixture, 'ButtonProps')
+    expect(table).toEqual({
+      label: { type: 'string', description: 'Text on the button.', required: true },
+      variant: { type: '"solid" | "ghost"', description: 'Visual style.', default: "'solid'" },
+      ghost: { type: 'boolean', deprecated: true },
+      onClick: { type: '(event: MouseEvent) => void' },
+    })
+    expect(Object.keys(await getTypeTable(fixture, 'AliasProps'))).toEqual([
+      'label',
+      'variant',
+      'ghost',
+      'onClick',
+    ])
+  }, 30_000)
+
+  it('replaces <AutoTypeTable> in MDX', async () => {
+    const { code } = await mdxToJs(
+      '<AutoTypeTable path="./fixtures/props.ts" name="ButtonProps" />\n',
+      {
+        mdastPlugins: [createTypeTablePlugin()],
+        fileURL: new URL('./doc.mdx', import.meta.url),
+      },
+    )
+    expect(code).toContain('_jsx(TypeTable')
+    expect(code).toContain('"Text on the button."')
+  }, 30_000)
 })

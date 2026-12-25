@@ -47,6 +47,7 @@ const ICONS: Record<string, string> = {
   github: svg(
     '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65S8.93 17.38 9 18v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
   ),
+  languages: svg('<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/>'),
   idea: svg(
     '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/>',
   ),
@@ -125,6 +126,33 @@ export const DEFAULT_SHORTCUTS: Record<string, string> = {
   'ps-icon-list': 'ps-icon [--ps-icon:var(--ps-icon-list)]',
   'ps-icon-edit': 'ps-icon [--ps-icon:var(--ps-icon-edit)]',
   'ps-icon-github': 'ps-icon [--ps-icon:var(--ps-icon-github)]',
+  'ps-icon-languages': 'ps-icon [--ps-icon:var(--ps-icon-languages)]',
+
+  // Language menu
+  'ps-language-toggle': 'w-auto gap-1.5 px-2',
+  'ps-language-toggle-text': 'hidden text-sm sm:inline',
+  'ps-menu-positioner': 'z-50',
+  'ps-menu':
+    'min-w-32 rounded-lg border border-[var(--ps-border)] bg-[var(--ps-bg)] p-1 text-sm shadow-lg outline-none transition-opacity duration-150 data-[starting-style]:opacity-0 data-[ending-style]:opacity-0',
+  'ps-menu-item':
+    'flex cursor-pointer items-center rounded-md px-2 py-1.5 text-[var(--ps-muted-fg)] outline-none data-[highlighted]:(bg-[var(--ps-accent)] text-[var(--ps-fg)]) data-[ps-active]:(font-medium text-[var(--ps-primary)])',
+
+  // Notebook layout and banner
+  'ps-sidebar-title': 'px-2 pt-1 pb-2 text-sm font-semibold text-[var(--ps-fg)] no-underline',
+  'ps-banner':
+    'relative z-40 flex min-h-10 items-center justify-center gap-2 border-b border-[var(--ps-border)] bg-[var(--ps-card)] px-10 py-2 text-center text-sm text-[var(--ps-fg)] [&[hidden]]:hidden',
+  'ps-banner-content': '[&_a]:(text-[var(--ps-fg)] underline underline-offset-4)',
+  'ps-banner-close':
+    'absolute end-2 inline-flex size-7 items-center justify-center rounded-md border-0 bg-transparent text-[var(--ps-muted-fg)] hover:(bg-[var(--ps-accent)] text-[var(--ps-fg)])',
+
+  // Type table
+  'ps-type-table':
+    'my-6 overflow-x-auto rounded-lg border border-[var(--ps-border)] text-sm [&_table]:(m-0 w-full border-collapse) [&_th]:(bg-[var(--ps-muted)] px-3 py-2 text-start font-medium) [&_td]:(border-t border-[var(--ps-border)] px-3 py-2 align-top) [&_tr[data-deprecated]_.ps-type-table-name]:line-through',
+  'ps-type-table-name': 'font-medium text-[var(--ps-fg)]',
+  'ps-type-table-required': 'ms-0.5 text-[var(--ps-error)]',
+  'ps-type-table-type': 'text-[var(--ps-info)]',
+  'ps-type-table-description': 'mt-1 text-[var(--ps-muted-fg)]',
+  'ps-type-table-empty': 'text-[var(--ps-muted-fg)]',
 
   // Header, links and mobile menu
   'ps-header-start': 'flex min-w-0 items-center gap-2 md:gap-6',
@@ -302,6 +330,11 @@ ${Object.entries(ICONS)
   --ps-idea: hsl(270 80% 72%);
 }
 html { background: var(--ps-bg); color: var(--ps-fg); }
+@media (min-width: 48rem) {
+  .ps-layout[data-variant='notebook'] > .ps-header { grid-column: 2; }
+  .ps-layout[data-variant='notebook'] > .ps-header .ps-header-title { display: none; }
+  .ps-layout[data-variant='notebook'] > .ps-sidebar { grid-column: 1; grid-row: 1 / span 2; top: 0; height: 100dvh; }
+}
 .ps-prose { line-height: 1.75; }
 .ps-prose > :where(:first-child) { margin-top: 0; }
 .ps-prose :where(p, ul, ol, pre, table, blockquote) { margin-block: 1.25em; }

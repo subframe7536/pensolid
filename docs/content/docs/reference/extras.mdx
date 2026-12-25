@@ -1,0 +1,24 @@
+---
+title: Build Extras
+description: llms.txt, Open Graph images and a sitemap.
+---
+
+All three are `pensolid()` options:
+
+```ts title="vite.config.ts"
+pensolid({
+  llms: { title: 'My Docs', description: 'One-line summary' },
+  og: { siteName: 'My Docs' },
+  sitemap: { hostname: 'https://docs.example.com' },
+})
+```
+
+| Option    | Output                                                        |
+| --------- | ------------------------------------------------------------- |
+| `llms`    | `/llms.txt`, `/llms-full.txt` and `/docs/<page>.md`           |
+| `og`      | `/og/docs/<page>.png` (1200×630, rendered with `sharp`)       |
+| `sitemap` | `/sitemap.xml` from the prerendered pages (404 page excluded) |
+
+`llms` and `og` read the `docs` collection with `baseUrl: '/docs'`; set
+`collection` and `baseUrl` to change that. Use `getOgImageUrl(page.url)` from
+`pensolid/source` for the `og:image` tag. The dev server serves the same files.

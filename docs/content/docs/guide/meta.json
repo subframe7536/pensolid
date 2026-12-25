@@ -3,5 +3,5 @@
   "description": "Set up and write docs",
   "icon": "i-lucide-book-open",
   "root": true,
-  "pages": ["installation", "page-tree", "---Writing---", "markdown", "search"]
+  "pages": ["installation", "page-tree", "---Writing---", "markdown", "search", "i18n", "remote"]
 }

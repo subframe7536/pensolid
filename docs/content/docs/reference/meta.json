@@ -3,5 +3,5 @@
   "description": "API reference",
   "icon": "i-lucide-code",
   "root": true,
-  "pages": ["loader", "config"]
+  "pages": ["loader", "config", "types", "extras"]
 }

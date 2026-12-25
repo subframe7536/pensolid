@@ -6,6 +6,8 @@ import type { Accessor } from 'solid-js'
 
 import type { SearchClient, SearchResult } from '../search'
 
+import { useI18n } from './i18n'
+
 export interface SearchContextValue {
   enabled: boolean
   open: Accessor<boolean>
@@ -25,16 +27,17 @@ export function useSearchContext(): SearchContextValue {
 /** Header button that opens the search dialog. Renders nothing without search. */
 export function SearchToggle(props: { class?: string }): JSX.Element {
   const search = useSearchContext()
+  const i18n = useI18n()
   return (
     <Show when={search.enabled}>
       <button
         type="button"
         class={['ps-search-toggle', props.class]}
-        aria-label="Search"
+        aria-label={i18n.text().search}
         onClick={() => search.setOpen(true)}
       >
         <span class="ps-icon-search" aria-hidden="true" />
-        <span class="ps-search-toggle-text">Search</span>
+        <span class="ps-search-toggle-text">{i18n.text().search}</span>
         <kbd class="ps-search-toggle-kbd">⌘K</kbd>
       </button>
     </Show>
@@ -59,6 +62,7 @@ export interface SearchDialogProps {
 /** Search dialog with keyboard navigation, like the default dialog in `fumadocs-ui`. */
 export function SearchDialog(props: SearchDialogProps): JSX.Element {
   const navigate = useNavigate()
+  const i18n = useI18n()
   const [query, setQuery] = createSignal('')
   const [results, setResults] = createSignal<Array<SearchResult>>([])
   const [active, setActive] = createSignal(0)
@@ -69,7 +73,7 @@ export function SearchDialog(props: SearchDialogProps): JSX.Element {
   const update = async (value: string): Promise<void> => {
     const id = ++latest
     setLoading(true)
-    const next = await props.client.search(value)
+    const next = await props.client.search(value, { locale: i18n.locale() })
     // Drop results of queries that were typed over.
     if (id === latest) {
       setResults(next)
@@ -132,14 +136,14 @@ export function SearchDialog(props: SearchDialogProps): JSX.Element {
       <Dialog.Portal>
         <Dialog.Backdrop class="ps-dialog-backdrop" />
         <Dialog.Viewport class="ps-search-viewport">
-          <Dialog.Popup class="ps-search-dialog" aria-label="Search">
+          <Dialog.Popup class="ps-search-dialog" aria-label={i18n.text().search}>
             <div class="ps-search-input-row">
               <span class="ps-icon-search" aria-hidden="true" />
               <input
                 class="ps-search-input"
                 type="search"
-                placeholder="Search"
-                aria-label="Search"
+                placeholder={i18n.text().search}
+                aria-label={i18n.text().search}
                 aria-controls="ps-search-results"
                 aria-activedescendant={
                   results().length > 0 ? `ps-search-result-${active()}` : undefined
@@ -158,7 +162,7 @@ export function SearchDialog(props: SearchDialogProps): JSX.Element {
               aria-label="Results"
             >
               <Show when={query().trim() && !loading() && results().length === 0}>
-                <li class="ps-search-empty">No results</li>
+                <li class="ps-search-empty">{i18n.text().searchNoResult}</li>
               </Show>
               <For each={results()}>
                 {(result, index) => (

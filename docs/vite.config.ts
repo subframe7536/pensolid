@@ -16,6 +16,9 @@ export default defineConfig({
         eager: ['/'],
         ssg: { enable: true },
       },
+      llms: { title: 'pensolid', description: 'Documentation framework for Solid 2.' },
+      og: { siteName: 'pensolid' },
+      sitemap: { hostname: 'https://pensolid.example.com' },
     }),
   ],
   resolve: {

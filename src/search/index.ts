@@ -24,8 +24,13 @@ export interface SearchResult {
   content: string
 }
 
+export interface SearchOptions {
+  /** Current language, passed by the search dialog when `RootProvider` has `i18n`. */
+  locale?: string
+}
+
 export interface SearchClient {
-  search: (query: string) => Promise<Array<SearchResult>>
+  search: (query: string, options?: SearchOptions) => Promise<Array<SearchResult>>
 }
 
 /** Flattens loader pages and their structured data into search documents. */
@@ -164,21 +169,49 @@ export function createStaticSearch(
 /**
  * Static search for a `loader()` source. `load` returns structured data keyed
  * by page path, e.g. `() => import('pensolid:search').then((m) => m.docs)`.
+ * With i18n, each language gets its own index, built on its first query.
  */
 export function createSearchFromSource<P extends PageData>(
-  source: Pick<LoaderOutput<P>, 'getPages'>,
+  source: Pick<LoaderOutput<P>, 'getPages' | 'i18n'>,
   load: () => Promise<Record<string, StructuredData>>,
   options?: StaticSearchOptions,
 ): SearchClient {
-  return createStaticSearch(async () => {
-    const data = await load()
-    return buildSearchDocuments(
-      source.getPages().map((page) => ({
-        url: page.url,
-        title: page.data.title ?? page.slugs.at(-1) ?? page.url,
-        description: page.data.description,
-        structured: data[page.path],
-      })),
-    )
-  }, options)
+  const clients = new Map<string | undefined, SearchClient>()
+  const clientFor = (locale: string | undefined): SearchClient => {
+    const language =
+      source.i18n && locale && source.i18n.languages.includes(locale) ? locale : undefined
+    let client = clients.get(language)
+    if (!client) {
+      client = createStaticSearch(async () => {
+        const data = await load()
+        return buildSearchDocuments(
+          source.getPages(language).map((page) => ({
+            url: page.url,
+            title: page.data.title ?? page.slugs.at(-1) ?? page.url,
+            description: page.data.description,
+            structured: data[page.sourcePath] ?? data[page.path],
+          })),
+        )
+      }, options)
+      clients.set(language, client)
+    }
+    return client
+  }
+  return {
+    search: (query, searchOptions) => clientFor(searchOptions?.locale).search(query),
+  }
+}
+
+/**
+ * Moves structured data under `dir`, matching `prefixSource()` so a mounted
+ * collection keeps its search data: `{ ...m.docs, ...prefixSearchData(m.remote, 'api') }`.
+ */
+export function prefixSearchData(
+  data: Record<string, StructuredData>,
+  dir: string,
+): Record<string, StructuredData> {
+  const prefix = dir.replaceAll(/^\/+|\/+$/g, '')
+  return Object.fromEntries(
+    Object.entries(data).map(([path, value]) => [`${prefix}/${path}`, value]),
+  )
 }

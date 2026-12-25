@@ -1,6 +1,7 @@
 import { findNeighbour, findPath, getPageTreeRoots } from '../page-tree'
 
 import { loader } from './loader'
+import { mergeSources, prefixSource } from './merge'
 import type { VirtualFile } from './types'
 
 function page(path: string, title?: string): VirtualFile {
@@ -142,5 +143,20 @@ describe('loader', () => {
     expect(findNeighbour(tree, '/docs/a', { separateRoot: false }).next?.name).toBe('Sub')
     const folder = tree.children.find((n) => n.type === 'folder')
     expect(folder?.type === 'folder' && source.getNodeMeta(folder)?.path).toBe('sub/meta.json')
+  })
+})
+
+describe('mergeSources / prefixSource', () => {
+  it('mounts one source inside another', () => {
+    const local = { files: [page('index.mdx', 'Home')] }
+    const remote = {
+      files: [page('intro.md', 'Intro'), meta('meta.json', { title: 'API' })],
+    }
+    const source = loader({
+      baseUrl: '/docs',
+      source: mergeSources(local, prefixSource(remote, 'api')),
+    })
+    expect(source.getPages().map((p) => p.url)).toEqual(['/docs', '/docs/api/intro'])
+    expect(source.pageTree.children.map((n) => n.name)).toEqual(['Home', 'API'])
   })
 })

@@ -53,7 +53,12 @@ export function createImagePlugin(options: ImagePluginOptions = {}): MdastPlugin
   const component = options.component ?? 'pensolid/ui/image'
 
   // A factory runs once per document, so names and imports stay per file.
-  return () => {
+  return (ctx) => {
+    // Remote pages (`pensolid-remote:` modules) have no folder to resolve
+    // relative images against; leave them as plain `<img>`.
+    if (ctx.fileURL?.pathname.includes('pensolid-remote:')) {
+      return null
+    }
     const names = new Map<string, string>()
     const nameFor = (url: string): string => {
       const specifier = toSpecifier(url)

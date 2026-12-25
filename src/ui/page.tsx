@@ -8,6 +8,7 @@ import { findNeighbour } from '../page-tree/utils'
 
 import { PageBreadcrumb } from './components/breadcrumb'
 import { useTreeContext } from './context'
+import { useI18n } from './i18n'
 
 /** Heading entry, same shape as `MdxHeading` from `solid-file-router/mdx`. */
 export interface TOCItem {
@@ -83,21 +84,23 @@ export interface EditOnGithubOptions {
 export function EditOnGithub(props: EditOnGithubOptions): JSX.Element {
   const href = (): string =>
     `https://github.com/${props.owner}/${props.repo}/blob/${props.sha ?? 'main'}/${props.path.replace(/^\/+/, '')}`
+  const i18n = useI18n()
   return (
     <a href={href()} class="ps-edit-link" target="_blank" rel="noreferrer noopener">
       <span class="ps-icon-edit" aria-hidden="true" />
-      Edit on GitHub
+      {i18n.text().editOnGithub}
     </a>
   )
 }
 
 export function LastUpdate(props: { date: Date | string }): JSX.Element {
   const date = (): Date => (typeof props.date === 'string' ? new Date(props.date) : props.date)
+  const i18n = useI18n()
   return (
     <p class="ps-last-update">
-      Last updated on{' '}
+      {i18n.text().lastUpdate}{' '}
       <time datetime={date().toISOString()}>
-        {date().toLocaleDateString('en-US', {
+        {date().toLocaleDateString(i18n.locale() ?? 'en-US', {
           year: 'numeric',
           month: 'short',
           day: 'numeric',
@@ -134,9 +137,10 @@ function TOCList(props: {
 
 export function TOC(props: { items: ReadonlyArray<TOCItem> }): JSX.Element {
   const active = createActiveAnchor(() => props.items.map((item) => item.slug))
+  const i18n = useI18n()
   return (
-    <nav class="ps-toc" aria-label="On this page">
-      <p class="ps-toc-title">On this page</p>
+    <nav class="ps-toc" aria-label={i18n.text().toc}>
+      <p class="ps-toc-title">{i18n.text().toc}</p>
       <TOCList items={props.items} active={active} />
     </nav>
   )
@@ -147,18 +151,19 @@ export function TOCPopover(props: { items: ReadonlyArray<TOCItem> }): JSX.Elemen
   const active = createActiveAnchor(() => props.items.map((item) => item.slug))
   const current = () => props.items.find((item) => item.slug === active())?.text
   const [open, setOpen] = createSignal(false)
+  const i18n = useI18n()
   return (
     <Popover.Root open={open()} onOpenChange={(next) => setOpen(next)}>
       <Popover.Trigger class="ps-toc-popover-trigger">
         <span class="ps-icon-list" aria-hidden="true" />
-        <span class="ps-toc-popover-label">{current() ?? 'On this page'}</span>
+        <span class="ps-toc-popover-label">{current() ?? i18n.text().toc}</span>
         <span class="ps-icon-chevron ps-toc-popover-chevron" aria-hidden="true" />
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Positioner class="ps-toc-popover-positioner" sideOffset={4} align="start">
           <Popover.Popup class="ps-toc-popover">
             <nav
-              aria-label="On this page"
+              aria-label={i18n.text().toc}
               onClick={(event) => {
                 if (event.target instanceof Element && event.target.closest('a')) {
                   setOpen(false)
@@ -177,6 +182,7 @@ export function TOCPopover(props: { items: ReadonlyArray<TOCItem> }): JSX.Elemen
 export function DocsFooter(): JSX.Element {
   const { tree } = useTreeContext()
   const location = useLocation()
+  const i18n = useI18n()
   const neighbours = createMemo(() => findNeighbour(tree(), location.pathname))
 
   return (
@@ -184,7 +190,7 @@ export function DocsFooter(): JSX.Element {
       <Show when={neighbours().previous} fallback={<span />}>
         {(item) => (
           <a href={item().url} class="ps-footer-link">
-            <span class="ps-footer-label">Previous</span>
+            <span class="ps-footer-label">{i18n.text().previousPage}</span>
             <span class="ps-footer-name">{item().name}</span>
           </a>
         )}
@@ -192,7 +198,7 @@ export function DocsFooter(): JSX.Element {
       <Show when={neighbours().next}>
         {(item) => (
           <a href={item().url} class="ps-footer-link" data-next="">
-            <span class="ps-footer-label">Next</span>
+            <span class="ps-footer-label">{i18n.text().nextPage}</span>
             <span class="ps-footer-name">{item().name}</span>
           </a>
         )}

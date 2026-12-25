@@ -2,27 +2,53 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 
 import path from 'pathe'
+import { sitemap } from 'prerender-crawler'
 import { fileRouter } from 'solid-file-router/plugin'
 import type { FileRouterPluginOption, MdxOptions } from 'solid-file-router/plugin'
 import { runnerImport } from 'vite'
 import type { Plugin, PluginOption, ViteDevServer } from 'vite'
 
 import { defineDocs } from '../config'
-import type { DocsCollectionDefinition, PensolidConfig, PensolidMdxOptions } from '../config'
+import type {
+  CollectionDefinition,
+  PensolidConfig,
+  PensolidMdxOptions,
+  RemoteDocsDefinition,
+} from '../config'
 import { createMdxOptions } from '../mdx-plugins'
+import { flattenTree } from '../page-tree/utils'
+import { loader } from '../source/loader'
 
 import {
+  REMOTE_PREFIX,
+  remoteSearchData,
+  scanRemoteCollection,
   renderCollectionsModule,
   renderCollectionsTypes,
   renderSearchModule,
   scanCollection,
   scanSearchData,
 } from './collections'
+import type { RemoteScan } from './collections'
+import {
+  buildLlms,
+  markdownFileName,
+  ogFileName,
+  ogImageSvg,
+  pageMarkdown,
+  stripFrontmatter,
+} from './extras'
+import type { ExtraPage, LlmsOptions, OgOptions } from './extras'
+import { importOptional } from './optional'
 
-export { defineConfig, defineDocs } from '../config'
+export { defineConfig, defineDocs, defineRemoteDocs } from '../config'
 export type {
   DocsCollectionConfig,
+  CollectionDefinition,
   DocsCollectionDefinition,
+  RemoteDocsConfig,
+  RemoteDocsDefinition,
+  RemoteFile,
   PensolidConfig,
   PensolidMdxOptions,
 } from '../config'
@@ -44,7 +70,7 @@ export interface PensolidOptions {
    */
   configPath?: string
   /** Inline collections, used when there is no config file. */
-  collections?: Record<string, DocsCollectionDefinition>
+  collections?: Record<string, CollectionDefinition>
   /** Inline MDX options, merged under the config file's `mdxOptions`. */
   mdxOptions?: PensolidMdxOptions
   /**
@@ -67,6 +93,43 @@ export interface PensolidOptions {
    * @default { sizes: [640, 960, 1280], output: ['webp', 'jpeg'] }
    */
   image?: false | Record<string, unknown>
+  /**
+   * Writes `/llms.txt`, `/llms-full.txt` and a Markdown copy of every page
+   * (`/docs/guide.md`) for LLMs. Uses the default language.
+   */
+  llms?: boolean | (LlmsOptions & ExtrasTarget)
+  /**
+   * Writes a 1200×630 Open Graph image per page to `/og/<url>.png` (see
+   * `getOgImageUrl()`). Needs `sharp`.
+   */
+  og?: boolean | (OgOptions & ExtrasTarget)
+  /** Writes `sitemap.xml` from the prerendered pages. */
+  sitemap?: { hostname: string; filename?: string }
+}
+
+export interface ExtrasTarget {
+  /** Collection to read. @default 'docs' */
+  collection?: string
+  /** Same `baseUrl` as the collection's `loader()`. @default '/docs' */
+  baseUrl?: string
+}
+
+/** Runs an async dev middleware and falls through to `next` when it did not respond. */
+async function handle(
+  send: () => Promise<boolean>,
+  next: (error?: unknown) => void,
+): Promise<void> {
+  let result: { handled: boolean } | { error: unknown }
+  try {
+    result = { handled: await send() }
+  } catch (error) {
+    result = { error }
+  }
+  if ('error' in result) {
+    next(result.error)
+  } else if (!result.handled) {
+    next()
+  }
 }
 
 const VIRTUAL_ID = 'pensolid:collections'
@@ -75,13 +138,18 @@ const SEARCH_ID = 'pensolid:search'
 const RESOLVED_SEARCH_ID = `\0${SEARCH_ID}`
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/
 
-function isCollection(value: unknown): value is DocsCollectionDefinition {
-  return typeof value === 'object' && value !== null && 'type' in value && value.type === 'docs'
+function isCollection(value: unknown): value is CollectionDefinition {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'type' in value &&
+    (value.type === 'docs' || value.type === 'remote')
+  )
 }
 
 interface LoadedConfig {
   file?: string
-  collections: Record<string, DocsCollectionDefinition>
+  collections: Record<string, CollectionDefinition>
   config: PensolidConfig
 }
 
@@ -94,7 +162,7 @@ async function loadConfig(options: PensolidOptions, root: string): Promise<Loade
     }
   }
   const { module } = await runnerImport<Record<string, unknown>>(file, { root, configFile: false })
-  const collections: Record<string, DocsCollectionDefinition> = {}
+  const collections: Record<string, CollectionDefinition> = {}
   for (const [name, value] of Object.entries(module)) {
     if (isCollection(value)) {
       collections[name] = value
@@ -116,15 +184,34 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
   let cached: string | undefined
   let cachedSearch: string | undefined
 
+  // Remote collections are fetched once per build or dev server start.
+  const remotes = new Map<string, Promise<RemoteScan>>()
+  const remoteContents = new Map<string, string>()
+  const fetchRemote = (name: string, collection: RemoteDocsDefinition): Promise<RemoteScan> => {
+    let scan = remotes.get(name)
+    if (!scan) {
+      scan = scanRemoteCollection(name, collection).then((result) => {
+        for (const [id, content] of result.contents) {
+          remoteContents.set(id, content)
+        }
+        return result
+      })
+      remotes.set(name, scan)
+    }
+    return scan
+  }
+
   async function generate(): Promise<string> {
     const entries = await Promise.all(
       Object.entries(collections).map(
         async ([name, collection]) =>
           [
             name,
-            await scanCollection(root, collection, {
-              lastModifiedTime: loaded.config.lastModifiedTime,
-            }),
+            collection.type === 'remote'
+              ? (await fetchRemote(name, collection)).files
+              : await scanCollection(root, collection, {
+                  lastModifiedTime: loaded.config.lastModifiedTime,
+                }),
           ] as const,
       ),
     )
@@ -139,7 +226,12 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
     const entries = await Promise.all(
       Object.entries(collections).map(
         async ([name, collection]) =>
-          [name, await scanSearchData(root, collection, slugify)] as const,
+          [
+            name,
+            collection.type === 'remote'
+              ? remoteSearchData(await fetchRemote(name, collection), slugify)
+              : await scanSearchData(root, collection, slugify),
+          ] as const,
       ),
     )
     return renderSearchModule(Object.fromEntries(entries))
@@ -165,19 +257,142 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
 
   function isInCollection(file: string): boolean {
     const normalized = path.normalize(file)
-    return Object.values(collections).some((collection) =>
-      normalized.startsWith(`${path.resolve(root, collection.dir)}/`),
+    return Object.values(collections).some(
+      (collection) =>
+        collection.type === 'docs' &&
+        normalized.startsWith(`${path.resolve(root, collection.dir)}/`),
     )
+  }
+
+  /** Default-language pages of a collection with their source, for llms.txt and OG images. */
+  async function extraPages(target: ExtrasTarget): Promise<Array<ExtraPage>> {
+    const name = target.collection ?? 'docs'
+    const collection = collections[name]
+    if (!collection) {
+      throw new Error(`[pensolid] Unknown collection "${name}" for llms/og`)
+    }
+    const files =
+      collection.type === 'remote'
+        ? (await fetchRemote(name, collection)).files
+        : await scanCollection(root, collection, {})
+    const pages = new Map(
+      files.flatMap((file) => (file.type === 'page' ? [[file.path, file] as const] : [])),
+    )
+    const source = loader({
+      baseUrl: target.baseUrl ?? '/docs',
+      source: { files },
+      i18n: loaded.config.i18n,
+    })
+    // Page tree order (what readers see in the sidebar), then pages not in the tree.
+    const order = new Map(
+      flattenTree(source.pageTree.children).map((item, index) => [item.url, index]),
+    )
+    const ordered = source
+      .getPages()
+      .toSorted((a, b) => (order.get(a.url) ?? Infinity) - (order.get(b.url) ?? Infinity))
+    return Promise.all(
+      ordered.map(async (page) => {
+        const file = [...pages.values()].find((entry) => entry.data === page.data)
+        const raw = file?.absolutePath
+          ? await readFile(file.absolutePath, 'utf8')
+          : ((file && remoteContents.get(file.importId)) ?? '')
+        const title = typeof page.data.title === 'string' ? page.data.title : page.url
+        const description =
+          typeof page.data.description === 'string' ? page.data.description : undefined
+        return { url: page.url, title, description, content: stripFrontmatter(raw) }
+      }),
+    )
+  }
+
+  const llms = options.llms ? (options.llms === true ? {} : options.llms) : undefined
+  const og = options.og ? (options.og === true ? {} : options.og) : undefined
+
+  async function renderOg(page: ExtraPage): Promise<Buffer> {
+    const { default: sharp } = await importOptional<typeof import('sharp')>('sharp').catch(
+      (error: unknown) => {
+        throw new Error('[pensolid] `og` needs `sharp`. Install it with `pnpm add -D sharp`.', {
+          cause: error,
+        })
+      },
+    )
+    return sharp(Buffer.from(ogImageSvg(page, og)))
+      .png()
+      .toBuffer()
   }
 
   return {
     name: 'pensolid:collections',
     enforce: 'pre',
+    async generateBundle() {
+      if (this.environment.name !== 'client' || (!llms && !og)) {
+        return
+      }
+      if (llms) {
+        const pages = await extraPages(llms)
+        const { index, full } = buildLlms(pages, llms)
+        this.emitFile({ type: 'asset', fileName: 'llms.txt', source: index })
+        this.emitFile({ type: 'asset', fileName: 'llms-full.txt', source: full })
+        for (const page of pages) {
+          this.emitFile({
+            type: 'asset',
+            fileName: markdownFileName(page.url),
+            source: pageMarkdown(page),
+          })
+        }
+      }
+      if (og) {
+        const pages = await extraPages(og)
+        await Promise.all(
+          pages.map(async (page) => {
+            this.emitFile({
+              type: 'asset',
+              fileName: ogFileName(page.url, og.dir),
+              source: await renderOg(page),
+            })
+          }),
+        )
+      }
+    },
     async buildStart() {
       await writeTypes()
     },
     configureServer(devServer) {
       server = devServer
+      // Serve llms.txt, page Markdown and OG images from memory in dev.
+      devServer.middlewares.use((req, res, next) => {
+        const url = (req.url ?? '').split(/[?#]/)[0] ?? ''
+        const send = async (): Promise<boolean> => {
+          if (llms && (url === '/llms.txt' || url === '/llms-full.txt' || url.endsWith('.md'))) {
+            const pages = await extraPages(llms)
+            const { index, full } = buildLlms(pages, llms)
+            const body =
+              url === '/llms.txt'
+                ? index
+                : url === '/llms-full.txt'
+                  ? full
+                  : pages.find((page) => `/${markdownFileName(page.url)}` === url)
+            if (body === undefined) {
+              return false
+            }
+            res.setHeader('content-type', 'text/plain; charset=utf-8')
+            res.end(typeof body === 'string' ? body : pageMarkdown(body))
+            return true
+          }
+          if (og && url.startsWith(`/${og.dir ?? 'og'}/`) && url.endsWith('.png')) {
+            const page = (await extraPages(og)).find(
+              (entry) => `/${ogFileName(entry.url, og.dir)}` === url,
+            )
+            if (!page) {
+              return false
+            }
+            res.setHeader('content-type', 'image/png')
+            res.end(await renderOg(page))
+            return true
+          }
+          return false
+        }
+        void handle(send, next)
+      })
       if (loaded.file) {
         devServer.watcher.add(loaded.file)
       }
@@ -222,8 +437,11 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
       devServer.watcher.on('change', listener)
     },
     resolveId: {
-      filter: { id: /^pensolid:(?:collections|search)$/ },
+      filter: { id: /^(?:pensolid:(?:collections|search)$|pensolid-remote:)/ },
       handler(id) {
+        if (id.startsWith(REMOTE_PREFIX)) {
+          return `\0${id}`
+        }
         if (id === VIRTUAL_ID) {
           return RESOLVED_ID
         }
@@ -231,8 +449,16 @@ function collectionsPlugin(options: PensolidOptions, loaded: LoadedConfig, root:
       },
     },
     load: {
-      filter: { id: /^\0pensolid:(?:collections|search)$/ },
+      filter: { id: /^\0(?:pensolid:(?:collections|search)$|pensolid-remote:)/ },
       async handler(id) {
+        if (id.startsWith(`\0${REMOTE_PREFIX}`)) {
+          const remoteName = id.slice(REMOTE_PREFIX.length + 1).split('/')[0]!
+          const collection = collections[remoteName]
+          if (collection?.type === 'remote') {
+            await fetchRemote(remoteName, collection)
+          }
+          return remoteContents.get(id.slice(1))
+        }
         if (id === RESOLVED_SEARCH_ID) {
           if (!server || cachedSearch === undefined) {
             cachedSearch = await generateSearch()
@@ -264,7 +490,9 @@ async function loadImagePlugin(): Promise<
 > {
   try {
     const mod: { imagePlugin: (options: Record<string, unknown>) => PluginOption } =
-      await import('@solidjs/image/vite')
+      await importOptional<{ imagePlugin: (options: Record<string, unknown>) => PluginOption }>(
+        '@solidjs/image/vite',
+      )
     return mod.imagePlugin
   } catch {
     return undefined
@@ -287,6 +515,13 @@ export async function pensolid(options: PensolidOptions = {}): Promise<Array<Plu
     throw new Error(
       '[pensolid] `mdxOptions.image` needs `@solidjs/image`. Install it with `pnpm add @solidjs/image`.',
     )
+  }
+
+  if (options.sitemap) {
+    const ssg = router.ssg === true || router.ssg === undefined ? {} : router.ssg
+    if (ssg !== false) {
+      router.ssg = { ...ssg, integrations: [...(ssg.integrations ?? []), sitemap(options.sitemap)] }
+    }
   }
 
   plugins.push(

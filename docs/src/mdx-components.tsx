@@ -23,12 +23,19 @@ function DocsWrapper(props: MdxWrapperProps<Frontmatter>) {
       lastUpdate={lastModified()}
       editOnGithub={
         page()
-          ? { owner: 'subframe7536', repo: 'pensolid', path: `docs/content/docs/${page()!.path}` }
+          ? {
+              owner: 'subframe7536',
+              repo: 'pensolid',
+              path: page()!.absolutePath ? `docs/content/docs/${page()!.sourcePath}` : 'PLAN.md',
+            }
           : undefined
       }
     >
-      <Show when={props.frontmatter.title}>{(title) => <DocsTitle>{title()}</DocsTitle>}</Show>
-      <Show when={props.frontmatter.description}>
+      {/* Page data also covers remote pages, whose title is not in their frontmatter. */}
+      <Show when={page()?.data.title ?? props.frontmatter.title}>
+        {(title) => <DocsTitle>{title()}</DocsTitle>}
+      </Show>
+      <Show when={page()?.data.description ?? props.frontmatter.description}>
         {(description) => <DocsDescription>{description()}</DocsDescription>}
       </Show>
       <DocsBody>{props.children}</DocsBody>

@@ -7,6 +7,7 @@ import { For, Match, Show, Switch, createEffect, createMemo, createSignal } from
 import type { Folder, Item, Node, Root } from '../../page-tree/types'
 import { findPath, findRoot, flattenTree, getPageTreeRoots } from '../../page-tree/utils'
 import { TreeContext } from '../context'
+import { useI18n } from '../i18n'
 import { Icon } from '../icon'
 
 import { Header, NavLinks } from './shared'
@@ -14,6 +15,14 @@ import type { BaseLayoutProps } from './shared'
 
 export interface DocsLayoutProps extends BaseLayoutProps {
   tree: Root
+  /**
+   * `notebook` puts the title and links in a full-height sidebar and the
+   * header over the content only, like Fumadocs' notebook layout.
+   * @default 'default'
+   */
+  variant?: 'default' | 'notebook'
+  /** Content above the header, e.g. `<Banner>`. */
+  banner?: JSX.Element
   /** Extra sidebar content rendered below the tree. */
   sidebarFooter?: JSX.Element
   children?: JSX.Element
@@ -170,6 +179,7 @@ function SidebarTabs(props: { roots: Array<Folder>; active: Folder | Root }): JS
 
 export function DocsLayout(props: DocsLayoutProps): JSX.Element {
   const location = useLocation()
+  const i18n = useI18n()
   const [menuOpen, setMenuOpen] = createSignal(false)
   // Folders marked `root: true` get their own sidebar, like Fumadocs sidebar tabs.
   const root = createMemo(() => findRoot(props.tree, location.pathname))
@@ -198,7 +208,8 @@ export function DocsLayout(props: DocsLayoutProps): JSX.Element {
 
   return (
     <TreeContext value={{ tree: () => props.tree }}>
-      <div class="ps-layout">
+      {props.banner}
+      <div class="ps-layout" data-variant={props.variant ?? 'default'}>
         <Header
           nav={props.nav}
           title={props.tree.name}
@@ -206,7 +217,7 @@ export function DocsLayout(props: DocsLayoutProps): JSX.Element {
           githubUrl={props.githubUrl}
           before={
             <Dialog.Root open={menuOpen()} onOpenChange={(open) => setMenuOpen(open)}>
-              <Dialog.Trigger class="ps-icon-btn ps-menu-toggle" aria-label="Open menu">
+              <Dialog.Trigger class="ps-icon-btn ps-menu-toggle" aria-label={i18n.text().openMenu}>
                 <span class="ps-icon-menu" aria-hidden="true" />
               </Dialog.Trigger>
               <Dialog.Portal>
@@ -216,7 +227,7 @@ export function DocsLayout(props: DocsLayoutProps): JSX.Element {
                     <Dialog.Title class="ps-mobile-sidebar-title">
                       {props.nav?.title ?? props.tree.name}
                     </Dialog.Title>
-                    <Dialog.Close class="ps-icon-btn" aria-label="Close menu">
+                    <Dialog.Close class="ps-icon-btn" aria-label={i18n.text().closeMenu}>
                       <span class="ps-icon-close" aria-hidden="true" />
                     </Dialog.Close>
                   </div>
@@ -227,9 +238,21 @@ export function DocsLayout(props: DocsLayoutProps): JSX.Element {
             </Dialog.Root>
           }
         />
-        <aside class="ps-sidebar">{sidebar()}</aside>
+        <aside class="ps-sidebar">
+          <Show when={props.variant === 'notebook'}>
+            <a href={props.nav?.url ?? '/'} class="ps-sidebar-title">
+              {props.nav?.title ?? props.tree.name}
+            </a>
+          </Show>
+          {sidebar()}
+        </aside>
         <div class="ps-main">{props.children}</div>
       </div>
     </TreeContext>
   )
+}
+
+/** `DocsLayout` with `variant="notebook"`. */
+export function NotebookLayout(props: Omit<DocsLayoutProps, 'variant'>): JSX.Element {
+  return <DocsLayout {...props} variant="notebook" />
 }

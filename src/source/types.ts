@@ -48,7 +48,16 @@ export interface Source<P extends PageData = PageData, M extends MetaData = Meta
 }
 
 export interface Page<P extends PageData = PageData> {
+  /** Path relative to the content root, without the language (`page.zh.mdx` → `page.mdx`). */
   path: string
+  /**
+   * Path of the file the page came from, as given by the source (keeps the
+   * language part, e.g. `page.zh.mdx`). For fallback pages it is the
+   * default-language file.
+   */
+  sourcePath: string
+  /** Language of the page when `loader()` has `i18n`. */
+  locale?: string
   absolutePath?: string
   slugs: Array<string>
   url: string

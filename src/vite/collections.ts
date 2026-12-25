@@ -6,27 +6,34 @@ import path from 'pathe'
 import { glob } from 'tinyglobby'
 import { parse as parseYaml } from 'yaml'
 
-import type { DocsCollectionDefinition } from '../config'
+import type { DocsCollectionDefinition, RemoteDocsDefinition } from '../config'
 import { structure } from '../search/structure'
 import type { StructuredData } from '../search/structure'
 
 import { validateMeta, validatePage } from './validate'
 
-export const DEFAULT_FILES = ['**/*.{md,mdx}', '**/meta.{json,yaml,yml}']
+export const DEFAULT_FILES = [
+  '**/*.{md,mdx}',
+  '**/meta.{json,yaml,yml}',
+  '**/meta.*.{json,yaml,yml}',
+]
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)\s*(?:\r?\n|$)/
 
 export interface ScannedPage {
   type: 'page'
   path: string
-  absolutePath: string
+  /** File path for local pages; omitted for remote ones. */
+  absolutePath?: string
+  /** Module id the lazy body imports. */
+  importId: string
   data: Record<string, unknown>
 }
 
 export interface ScannedMeta {
   type: 'meta'
   path: string
-  absolutePath: string
+  absolutePath?: string
   data: Record<string, unknown>
 }
 
@@ -74,7 +81,8 @@ export function parseMeta(source: string, file: string): Record<string, unknown>
 }
 
 export function isMetaFile(file: string): boolean {
-  return /(?:^|\/)meta\.(?:json|ya?ml)$/.test(file)
+  // `meta.json`, or `meta.zh.json` for a language.
+  return /(?:^|\/)meta(?:\.[^./]+)?\.(?:json|ya?ml)$/.test(file)
 }
 
 const run = promisify(execFile)
@@ -127,7 +135,7 @@ export async function scanCollection(
           data.lastModified = timestamp
         }
       }
-      return { type: 'page', path: file, absolutePath, data }
+      return { type: 'page', path: file, absolutePath, importId: absolutePath, data }
     }),
   )
 }
@@ -140,15 +148,59 @@ export function renderCollectionsModule(collections: Record<string, Array<Scanne
   const lines = [`import { lazy } from 'solid-js'`, '']
   for (const [name, files] of Object.entries(collections)) {
     const entries = files.map((file) => {
-      const base = `type: ${JSON.stringify(file.type)}, path: ${JSON.stringify(file.path)}, absolutePath: ${JSON.stringify(file.absolutePath)}`
+      const base = `type: ${JSON.stringify(file.type)}, path: ${JSON.stringify(file.path)}${file.absolutePath ? `, absolutePath: ${JSON.stringify(file.absolutePath)}` : ''}`
       if (file.type === 'meta') {
         return `    { ${base}, data: ${JSON.stringify(file.data)} },`
       }
-      return `    { ${base}, data: { ...${JSON.stringify(file.data)}, body: lazy(() => import(${JSON.stringify(file.absolutePath)})) } },`
+      return `    { ${base}, data: { ...${JSON.stringify(file.data)}, body: lazy(() => import(${JSON.stringify(file.importId)})) } },`
     })
     lines.push(`export const ${name} = {`, '  files: [', ...entries, '  ],', '}', '')
   }
   return lines.join('\n')
+}
+
+export const REMOTE_PREFIX = 'pensolid-remote:'
+
+/** Virtual module id of a remote page; ends in `.md`/`.mdx` so the MDX transform compiles it. */
+export function remoteId(collection: string, path: string): string {
+  return `${REMOTE_PREFIX}${collection}/${path}`
+}
+
+export interface RemoteScan {
+  files: Array<ScannedFile>
+  /** Source of every page by virtual module id. */
+  contents: Map<string, string>
+}
+
+/** Fetches and validates a remote collection. */
+export async function scanRemoteCollection(
+  name: string,
+  collection: RemoteDocsDefinition,
+): Promise<RemoteScan> {
+  const contents = new Map<string, string>()
+  const files = await Promise.all(
+    (await collection.files()).map(async (file): Promise<ScannedFile> => {
+      const filePath = file.path.replaceAll('\\', '/').replace(/^\/+/, '')
+      const label = `${name}:${filePath}`
+      if (file.type === 'meta') {
+        const data = await validateMeta({ ...file.data }, label, collection.meta?.schema)
+        return { type: 'meta', path: filePath, data }
+      }
+      if (!/\.mdx?$/.test(filePath)) {
+        throw new Error(`[pensolid] Remote page "${label}" must end in .md or .mdx`)
+      }
+      const data = await validatePage(
+        { ...parseFrontmatter(file.content, label), ...file.data },
+        label,
+        collection.docs?.schema,
+      )
+      const id = remoteId(name, filePath)
+      contents.set(id, file.content)
+      return { type: 'page', path: filePath, importId: id, data }
+    }),
+  )
+  files.sort((a, b) => a.path.localeCompare(b.path))
+  return { files, contents }
 }
 
 /** Structured search data for every page of a collection, keyed by page path. */
@@ -169,6 +221,24 @@ export async function scanSearchData(
     }),
   )
   return Object.fromEntries(entries)
+}
+
+/** Structured search data of a remote collection, keyed by page path. */
+export function remoteSearchData(
+  scan: RemoteScan,
+  slugify?: (text: string) => string,
+): Record<string, StructuredData> {
+  const data: Record<string, StructuredData> = {}
+  for (const file of scan.files) {
+    const content = file.type === 'page' ? scan.contents.get(file.importId) : undefined
+    if (file.type === 'page' && content !== undefined) {
+      data[file.path] = structure(content, {
+        format: file.path.endsWith('.mdx') ? 'mdx' : 'md',
+        slugify,
+      })
+    }
+  }
+  return data
 }
 
 export function renderSearchModule(

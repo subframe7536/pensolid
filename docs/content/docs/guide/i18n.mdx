@@ -1,0 +1,42 @@
+---
+title: Internationalization
+description: Translated pages, a language menu and per-language search.
+icon: i-lucide-languages
+---
+
+## Define languages
+
+```ts title="src/i18n.ts"
+import { defineI18n } from 'pensolid/source'
+
+export const i18n = defineI18n({ languages: ['en', 'zh'], defaultLanguage: 'en' })
+```
+
+Pass it to `loader({ i18n })` and to `defineConfig({ i18n })` in
+`source.config.ts`. Translations sit next to the original: `page.zh.mdx`,
+`meta.zh.json` (or `zh/page.mdx` with `parser: 'dir'`). Missing translations
+show the default-language page.
+
+## Routes
+
+With `hideLocale: 'default-locale'` (the default), English lives at `/docs` and
+Chinese at `/zh/docs`. One optional route param covers both:
+
+```tsx title="src/pages/-[lang]/docs/_layout.tsx"
+export const route = defineRoute({ matchFilters: { lang: ['zh'] } })
+
+export default definePage((props) => (
+  <DocsLayout tree={source.getPageTree(props.params.lang ?? 'en')}>{props.children}</DocsLayout>
+))
+```
+
+Look pages up with `source.getPage(slugs, lang)`.
+
+## UI
+
+```tsx
+<RootProvider i18n={{ locale, locales, translations, config: i18n }}>
+```
+
+`locales` adds the language menu to the header; `translations` replaces UI
+strings. Search builds one index per language.

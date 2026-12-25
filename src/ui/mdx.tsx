@@ -9,6 +9,7 @@ import { CodeBlock } from './components/codeblock'
 import { File, Files, Folder } from './components/files'
 import { Step, Steps } from './components/steps'
 import { Tab, Tabs } from './components/tabs'
+import { TypeTable } from './components/type-table'
 
 type HeadingTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 type HeadingProps = JSX.HTMLAttributes<HTMLHeadingElement>
@@ -50,6 +51,7 @@ export const defaultMdxComponents = {
   Steps,
   Tab,
   Tabs,
+  TypeTable,
   h2: anchored('h2'),
   h3: anchored('h3'),
   h4: anchored('h4'),

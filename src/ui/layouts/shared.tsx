@@ -2,6 +2,7 @@ import { useLocation } from '@solidjs/router'
 import type { JSX } from '@solidjs/web'
 import { For, Show } from 'solid-js'
 
+import { LanguageToggle } from '../i18n'
 import { Icon } from '../icon'
 import { SearchToggle } from '../search'
 import { ThemeToggle } from '../theme'
@@ -101,6 +102,7 @@ export function Header(
       </div>
       <div class="ps-header-actions">
         <SearchToggle />
+        <LanguageToggle />
         <ThemeToggle />
         <Show when={props.githubUrl}>{(url) => <GithubLink url={url()} />}</Show>
       </div>

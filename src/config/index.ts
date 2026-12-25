@@ -2,6 +2,7 @@ import type { StandardSchemaV1 } from '@standard-schema/spec'
 import type { Component } from 'solid-js'
 
 import type { CodeHighlightOptions } from '../mdx-plugins/code'
+import type { I18nConfig } from '../source/i18n'
 import type { MetaData, PageData, Source } from '../source/types'
 
 export type { StandardSchemaV1 } from '@standard-schema/spec'
@@ -14,7 +15,7 @@ export interface DocsCollectionConfig<
   dir: string
   /**
    * Globs relative to `dir`. Defaults to every Markdown/MDX file and every
-   * `meta.json` / `meta.yaml` / `meta.yml`.
+   * `meta.json` / `meta.yaml` / `meta.yml` (plus `meta.<lang>.json`).
    */
   files?: Array<string>
   docs?: {
@@ -64,13 +65,68 @@ type OutputOf<T, TFallback> = T extends StandardSchemaV1
   : TFallback
 
 /** Type of the `pensolid:collections` export generated for a collection definition. */
-export type InferDocsCollection<T> =
-  T extends DocsCollectionDefinition<infer TDocSchema, infer TMetaSchema>
-    ? DocsCollection<
-        OutputOf<TDocSchema, Record<string, unknown>>,
-        OutputOf<TMetaSchema, MetaData> & MetaData
-      >
-    : never
+export type InferDocsCollection<T> = T extends {
+  docs?: { schema?: infer TDocSchema }
+  meta?: { schema?: infer TMetaSchema }
+}
+  ? DocsCollection<
+      OutputOf<TDocSchema, Record<string, unknown>>,
+      OutputOf<TMetaSchema, MetaData> & MetaData
+    >
+  : never
+
+/** A file returned by a remote collection. */
+export type RemoteFile =
+  | {
+      type?: 'page'
+      /** Path inside the collection, e.g. `guide/intro.md` (decides the URL). */
+      path: string
+      /** Markdown or MDX source, with optional frontmatter. */
+      content: string
+      /** Extra frontmatter merged over the parsed one. */
+      data?: Record<string, unknown>
+    }
+  | {
+      type: 'meta'
+      /** e.g. `guide/meta.json` */
+      path: string
+      data: Record<string, unknown>
+    }
+
+export interface RemoteDocsConfig<
+  TDocSchema extends StandardSchemaV1 | undefined = undefined,
+  TMetaSchema extends StandardSchemaV1 | undefined = undefined,
+> {
+  /**
+   * Fetches the collection's files at build time (and when the dev server
+   * starts). Use it for a CMS, another repository, or generated content.
+   */
+  files: () => ReadonlyArray<RemoteFile> | Promise<ReadonlyArray<RemoteFile>>
+  docs?: { schema?: TDocSchema }
+  meta?: { schema?: TMetaSchema }
+}
+
+export interface RemoteDocsDefinition<
+  TDocSchema extends StandardSchemaV1 | undefined = StandardSchemaV1 | undefined,
+  TMetaSchema extends StandardSchemaV1 | undefined = StandardSchemaV1 | undefined,
+> extends RemoteDocsConfig<TDocSchema, TMetaSchema> {
+  type: 'remote'
+}
+
+export type CollectionDefinition = DocsCollectionDefinition | RemoteDocsDefinition
+
+/**
+ * Declares a collection whose Markdown/MDX comes from a function instead of a
+ * folder. Pages compile through the same MDX pipeline as local files.
+ */
+export function defineRemoteDocs<
+  TDocSchema extends StandardSchemaV1 | undefined = undefined,
+  TMetaSchema extends StandardSchemaV1 | undefined = undefined,
+>(
+  config: RemoteDocsConfig<TDocSchema, TMetaSchema>,
+): RemoteDocsDefinition<TDocSchema, TMetaSchema> {
+  return { type: 'remote', ...config }
+}
 
 /** Declares a local docs collection, like `defineDocs()` in `fumadocs-mdx`. */
 export function defineDocs<
@@ -94,6 +150,8 @@ export interface PensolidMdxOptions {
    * installed; `false` keeps plain `<img>`. @default true when installed
    */
   image?: boolean | { component?: string }
+  /** `<AutoTypeTable path name />` reads TypeScript types at build time. Needs `typescript`. @default true */
+  typeTable?: boolean
 }
 
 export interface PensolidConfig {
@@ -103,6 +161,11 @@ export interface PensolidConfig {
    * commit that touched the file.
    */
   lastModifiedTime?: 'git'
+  /**
+   * Content languages. Build-time output (`llms.txt`, OG images) uses it to
+   * compute URLs like `loader()` does; pass the same object to `loader()`.
+   */
+  i18n?: I18nConfig
 }
 
 /** Global options in `source.config.ts`, like `defineConfig()` in `fumadocs-mdx/config`. */

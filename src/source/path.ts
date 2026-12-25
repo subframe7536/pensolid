@@ -65,3 +65,11 @@ export function joinUrl(base: string, slugs: Array<string>): string {
   const segments = [...base.split('/'), ...slugs].filter(Boolean)
   return `/${segments.map((segment) => encodeURI(segment)).join('/')}`
 }
+
+/**
+ * URL of the Open Graph image `pensolid({ og })` writes for a page URL
+ * (`/docs/a` → `/og/docs/a.png`).
+ */
+export function getOgImageUrl(url: string, dir = 'og'): string {
+  return `/${dir}/${url.replaceAll(/^\/+|\/+$/g, '') || 'index'}.png`
+}

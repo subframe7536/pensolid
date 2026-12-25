@@ -11,7 +11,7 @@ export default defineConfig({
   transformers: [transformerVariantGroup()],
   content: {
     // `meta.json` and frontmatter hold icon class names.
-    filesystem: ['src/**/*.{ts,tsx}', 'content/**/*.{md,mdx,json}'],
+    filesystem: ['src/**/*.{ts,tsx}', 'content/**/*.{md,mdx,json}', 'source.config.ts'],
     pipeline: {
       include: [/\.(?:ts|tsx|md|mdx|json)(?:\?|$)/],
     },

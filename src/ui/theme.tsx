@@ -1,6 +1,8 @@
 import type { JSX } from '@solidjs/web'
 import { createSignal, onSettled } from 'solid-js'
 
+import { useI18n } from './i18n'
+
 export const THEME_STORAGE_KEY = 'pensolid-theme'
 
 export type Theme = 'light' | 'dark'
@@ -29,6 +31,7 @@ export function applyTheme(theme: Theme): void {
 export function ThemeToggle(props: { class?: string }): JSX.Element {
   // Starts as `light` on both server and client so hydration matches; the real
   // value is read after mount.
+  const i18n = useI18n()
   const [theme, setTheme] = createSignal<Theme>('light')
   onSettled(() => {
     setTheme(readTheme())
@@ -38,7 +41,7 @@ export function ThemeToggle(props: { class?: string }): JSX.Element {
     <button
       type="button"
       class={['ps-icon-btn', props.class]}
-      aria-label="Toggle theme"
+      aria-label={i18n.text().toggleTheme}
       data-theme={theme()}
       onClick={() => {
         const next = theme() === 'dark' ? 'light' : 'dark'

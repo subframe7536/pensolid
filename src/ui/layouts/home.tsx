@@ -1,4 +1,7 @@
+import { useHead } from '@solidjs/web'
 import type { JSX } from '@solidjs/web'
+
+import { useI18n } from '../i18n'
 
 import { Header } from './shared'
 import type { BaseLayoutProps } from './shared'
@@ -23,15 +26,16 @@ export function NotFound(props: {
   description?: JSX.Element
   href?: string
 }): JSX.Element {
+  const i18n = useI18n()
+  // Keeps the page out of search engines and the generated sitemap.
+  useHead({ tag: 'meta', key: 'name:robots', props: { name: 'robots', content: 'noindex' } })
   return (
     <div class="ps-not-found">
       <p class="ps-not-found-code">404</p>
-      <h1 class="ps-not-found-title">{props.title ?? 'Page not found'}</h1>
-      <p class="ps-not-found-description">
-        {props.description ?? 'The page you are looking for does not exist.'}
-      </p>
+      <h1 class="ps-not-found-title">{props.title ?? i18n.text().notFound}</h1>
+      <p class="ps-not-found-description">{props.description ?? i18n.text().notFoundDescription}</p>
       <a href={props.href ?? '/'} class="ps-not-found-link">
-        Back to home
+        {i18n.text().backToHome}
       </a>
     </div>
   )

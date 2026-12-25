@@ -79,9 +79,17 @@ custom Source object               ─┘                                       
    - pluggable engines: `pensolid/search/orama` (default), `pensolid/search/flexsearch` (optional `flexsearch` peer), or any `SearchEngine` function
    - custom clients: any `{ search(query) }` object (hosted service, own API) works with `RootProvider`
    - `SearchDialog` with ⌘K / Ctrl+K / `/`, arrow keys and Enter; `RootProvider search={...}`
-6. **Remote sources**: config API, virtual `.mdx` modules, cache, HMR/refresh in dev
-7. **i18n**: `dir` and `dot` parsers (`page.zh.mdx`), `getPageTree(lang)`, language switch, `/[lang]/docs` routes
-8. **Extras**: `llms.txt`/`llms-full.txt`, sitemap, OG images, notebook layout, `TypeTable` from TS types
+6. **Remote sources** (done)
+   - `defineRemoteDocs({ files })` in `source.config.ts`: pages come from a function (CMS, API, another repo), are validated like local files and compile as virtual `pensolid-remote:` MDX modules
+   - `mergeSources()` / `prefixSource()` mount collections together; `prefixSearchData()` does the same for search
+7. **i18n** (done)
+   - `defineI18n()`; `dot` (`page.zh.mdx`) and `dir` (`zh/page.mdx`) parsers; `hideLocale`; fallback to the default language
+   - `loader()`: `getPageTree(lang)`, `getPage(slugs, lang)`, `getPages(lang)`, `getLanguages()`, `generateParams()` with `lang`; `page.locale`, `page.sourcePath`
+   - UI: `RootProvider i18n`, translated strings, `LanguageToggle`, per-language search index
+8. **Extras** (done)
+   - `pensolid({ llms, og, sitemap })`: `llms.txt`, `llms-full.txt`, per-page `.md`, OG images (sharp), `sitemap.xml`; also served by the dev server
+   - `TypeTable` and `<AutoTypeTable path name />` (TypeScript compiler at build time)
+   - `NotebookLayout` (`DocsLayout variant="notebook"`), `Banner`
 9. **Release**: docs site, `create-pensolid`, CI, bumpp
 
 ## Risks
@@ -92,4 +100,5 @@ custom Source object               ─┘                                       
 - Nesting an extra `<Loading>` around the lazy MDX body in the catch-all route made hydration render the prerendered body a second time (Solid 2.0.6). The route renders the body without it for now; revisit for loading states.
 - Satteri 0.11.7 `features.directive` also enables text directives, which eat text like `10:30` and `a:b`. The callout plugin parses `:::` blocks itself instead of enabling directives.
 - The default MDX runtime (`jsx: false`) creates children before their parent, so components that read a parent's context (like `Tab` inside `Tabs`) must defer rendering by returning a function.
+- Page bodies are `lazy()` imports from a virtual module, so Solid's dev SSR warns `LAZY_ASSET_UNMAPPED` and the body chunk loads during hydration instead of being preloaded. Passing the module path as `lazy()`'s `moduleUrl` made hydration render an empty body (Solid 2.0.6), so it is left out for now.
 - Satteri `^0.11` is what solid-file-router peers on; Satteri `0.12` exists but is not yet supported upstream.

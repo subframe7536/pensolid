@@ -6,6 +6,7 @@ import { createCalloutPlugin } from './callout'
 import { createCodePlugin } from './code'
 import { createImagePlugin } from './image'
 import { DEFAULT_PACKAGE_MANAGERS } from './package-install'
+import { createTypeTablePlugin } from './type-table'
 
 export { createCalloutPlugin } from './callout'
 export type { CalloutType } from './callout'
@@ -13,6 +14,8 @@ export { codeBlockElement, createCodePlugin, highlightCode, parseCodeTitle } fro
 export type { CodeHighlightOptions, CodePluginOptions, HighlightedCode } from './code'
 export { createImagePlugin, isLocalImage } from './image'
 export type { ImagePluginOptions } from './image'
+export { createTypeTablePlugin, getTypeTable } from './type-table'
+export type { TypeTableEntry } from './type-table'
 export { DEFAULT_PACKAGE_MANAGERS, toPackageManagerCommands } from './package-install'
 export type { PackageManager } from './package-install'
 
@@ -44,6 +47,7 @@ export function createMdxOptions(
       createCodePlugin({ highlight: options.codeHighlight ?? {}, packageManagers: managers }),
       options.callout === false ? null : createCalloutPlugin(),
       options.image ? createImagePlugin(options.image === true ? {} : options.image) : null,
+      options.typeTable === false ? null : createTypeTablePlugin(),
       ...(user.mdastPlugins ?? []),
     ],
   }

@@ -111,6 +111,7 @@
     "@shikijs/transformers": "catalog:",
     "npm-to-yarn": "catalog:",
     "pathe": "catalog:",
+    "prerender-crawler": "catalog:",
     "shiki": "catalog:",
     "tinyglobby": "catalog:"
   },
@@ -131,10 +132,12 @@
     "oxfmt": "^0.84.0",
     "oxlint": "^1.99.0",
     "satteri": "catalog:",
+    "sharp": "catalog:",
     "solid-file-router": "catalog:",
     "solid-js": "catalog:",
     "tsdown": "^0.23.12",
     "tsrs": "7.1.0",
+    "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "^5.1.2",
     "yaml": "catalog:"
@@ -147,8 +150,10 @@
     "brace-ui": ">=0.6.5",
     "flexsearch": "^0.8.0",
     "satteri": "^0.11.7",
+    "sharp": ">=0.34",
     "solid-file-router": "^1.1.0",
     "solid-js": "^2",
+    "typescript": ">=5",
     "vite": "^8",
     "yaml": "^2.9.1"
   },
@@ -160,6 +165,12 @@
       "optional": true
     },
     "flexsearch": {
+      "optional": true
+    },
+    "sharp": {
+      "optional": true
+    },
+    "typescript": {
       "optional": true
     }
   },
