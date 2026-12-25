@@ -1,0 +1,42 @@
+import { dynamic } from '@solidjs/web'
+import type { JSX } from '@solidjs/web'
+import { Show, omit } from 'solid-js'
+
+type HeadingTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+type HeadingProps = JSX.HTMLAttributes<HTMLHeadingElement>
+
+/** Heading that links to itself when it has an `id`. */
+function anchored(tag: HeadingTag) {
+  const Heading = dynamic(() => tag)
+  return (props: HeadingProps): JSX.Element => {
+    const rest = omit(props, 'children')
+    return (
+      <Heading {...rest}>
+        <Show when={typeof props.id === 'string' && props.id} fallback={props.children}>
+          {(id) => (
+            <a href={`#${id()}`} class="ps-heading-anchor">
+              {props.children}
+            </a>
+          )}
+        </Show>
+      </Heading>
+    )
+  }
+}
+
+/**
+ * Default MDX component overrides, like `fumadocs-ui/mdx`. Spread into
+ * `useMDXComponents()` in `mdx-components.tsx`.
+ */
+export const defaultMdxComponents = {
+  h2: anchored('h2'),
+  h3: anchored('h3'),
+  h4: anchored('h4'),
+  h5: anchored('h5'),
+  h6: anchored('h6'),
+  table: (props: JSX.HTMLAttributes<HTMLTableElement>) => (
+    <div class="ps-table-wrapper">
+      <table {...props} />
+    </div>
+  ),
+}

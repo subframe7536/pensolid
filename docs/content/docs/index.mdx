@@ -1,0 +1,29 @@
+---
+title: Introduction
+description: pensolid is a documentation framework for Solid 2.
+---
+
+pensolid re-implements [Fumadocs](https://fumadocs.dev) for Solid 2. It uses
+[brace-ui](https://brace-ui.subf.dev) for UI primitives and
+[solid-file-router](https://github.com/subframe7536/solid-file-router) for
+routing, MDX and static site generation.
+
+## Features
+
+- Page tree from your content folder and `meta.json` files
+- Lazy, code-split MDX pages
+- Static HTML for every page
+
+## How it works
+
+Content lives in `content/docs`. The `pensolid()` Vite plugin turns it into a
+`pensolid:collections` module, and `loader()` builds the page tree.
+
+### The loader
+
+```ts
+import { docs } from 'pensolid:collections'
+import { loader } from 'pensolid/source'
+
+export const source = loader({ baseUrl: '/docs', source: docs })
+```

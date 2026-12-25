@@ -1,0 +1,73 @@
+# pensolid plan
+
+Re-implementation of [Fumadocs](https://fumadocs.dev) for Solid 2.
+
+- UI primitives: [`brace-ui`](https://github.com/subframe7536/brace-ui) (Base UI semantics, same as `fumadocs-ui` 17 which is built on `@base-ui/react`)
+- Routing, MDX compilation, SSG: [`solid-file-router`](https://github.com/subframe7536/solid-file-router) (Satteri MDX, prerender crawler)
+- Styling: UnoCSS
+
+## Decisions
+
+| Topic           | Decision                                                                                                                           |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Packaging       | One `pensolid` package with subpath exports. Split into `@pensolid/*` later if needed.                                             |
+| Styling         | UnoCSS. Ship a preset (`pensolid/unocss`) with theme tokens and shortcuts, plus a prebuilt `pensolid/style.css` for non-Uno users. |
+| Content sources | Local collections (MDX in `content/`) and remote/dynamic sources, both through one `loader()` API.                                 |
+| i18n            | In v1.                                                                                                                             |
+| API             | Follow Fumadocs names and shapes. Diverge where Solid conventions are better (accessors, stores, no React context re-renders).     |
+
+## Fumadocs to pensolid mapping
+
+| Fumadocs                                    | pensolid                              | Notes                                                                                       |
+| ------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `fumadocs-core/source` `loader()`           | `pensolid/source` `loader()`          | Same output shape: `getPage`, `getPages`, `pageTree`, `getPageTree(lang)`, `generateParams` |
+| `fumadocs-core/page-tree`                   | `pensolid/page-tree`                  | Same node types (`page`, `folder`, `separator`), utils (`findNeighbour`, `flattenTree`)     |
+| `fumadocs-core/breadcrumb`, `toc`           | `pensolid/breadcrumb`, `pensolid/toc` | TOC scroll-spy as a Solid primitive returning accessors                                     |
+| `fumadocs-mdx` `defineDocs` + Vite plugin   | `pensolid/config` + `pensolid/vite`   | `pensolid()` wraps `fileRouter({ mdx, ssg })` and adds `pensolid:collections`               |
+| `fumadocs-core/mdx-plugins` (remark/rehype) | `pensolid/mdx-plugins` (Satteri)      | Rewritten as Satteri mdast/hast plugins (async visitors are supported)                      |
+| `fumadocs-core/search`                      | `pensolid/search`                     | Build-time Orama index emitted as a static asset; client search in the dialog               |
+| `fumadocs-ui/layouts/{docs,home}`           | `pensolid/ui/layouts/{docs,home}`     | brace-ui based                                                                              |
+| `fumadocs-ui/components/*`                  | `pensolid/ui/components/*`            | Callout, Card, Tabs, Steps, Accordion, Files, CodeBlock, TypeTable, ImageZoom, Banner       |
+| `fumadocs-ui/provider`                      | `pensolid/ui/provider` `RootProvider` | Theme, search, i18n context                                                                 |
+
+## Content architecture
+
+Fumadocs' model is kept: content lives outside the route tree, a `loader()` turns a source into a page tree, and one catch-all route renders pages.
+
+```
+content/docs/**/*.mdx, meta.json   ─┐
+remote source (fetch at build)     ─┼─► pensolid:collections ─► loader() ─► pageTree / getPage(slugs)
+custom Source object               ─┘                                         │
+                                                              src/pages/docs/[...slug].tsx renders page
+```
+
+- **Local collections.** The Vite plugin scans `content/**`, parses frontmatter and `meta.json` at build time, and emits a virtual module. Frontmatter and meta are inlined as JSON. Each page body is a lazy `() => import('./x.mdx')`, compiled by solid-file-router's Satteri transform (it compiles any imported `.md`/`.mdx`, not only files under `pagesDir`). Page bodies stay code-split.
+- **Remote sources.** A config entry returns files (`{ path, content | data }`) from any async function. Markdown/MDX strings are served as virtual `.mdx` modules so they go through the same Satteri pipeline (Shiki, components, headings).
+- **Custom sources.** Anything implementing `Source` (`{ files: VirtualFile[] }`, same as Fumadocs) works with `loader()`. Page data may carry `body` or `load()`.
+- **SSG.** The plugin passes every page URL from the loader into `ssg.routes`, so the catch-all route is prerendered without relying on the crawler.
+
+## Phases
+
+1. **Scaffold** (done in this PR)
+   - pnpm workspace: root `pensolid` package and `docs/` site
+   - tooling: tsdown, vitest, oxlint, oxfmt, tsrs (same as brace-ui / solid-file-router)
+   - `pensolid/source`: `loader()`, page tree builder, `meta.json` handling, unit tests
+   - `pensolid/vite`: `pensolid()` plugin with `pensolid:collections` for local content
+   - minimal `DocsLayout` (sidebar), `DocsPage` (TOC), UnoCSS preset
+   - goal: `docs` builds to static HTML with a sidebar from `meta.json` and MDX content
+2. **Core completion**: frontmatter/meta schema validation (Standard Schema), breadcrumb, prev/next, `findNeighbour`, icons, `root` folders (sidebar tabs), `...rest`/`!exclude`/`---separator---` in `meta.json`
+3. **MDX plugins**: Shiki code blocks (title, highlight, diff, focus, dual theme), callouts (`:::note`, `> [!NOTE]`), package-manager install tabs, steps, image size, structure extraction for search
+4. **UI v1**: `RootProvider`, `DocsLayout` (sidebar, mobile drawer, nav, theme toggle), `DocsPage` (TOC + mobile TOC popover, breadcrumb, footer, edit link), `HomeLayout`, MDX components, prebuilt CSS
+5. **Search**: build-time Orama index, search dialog (`dialog` + `autocomplete`), keyboard shortcut
+6. **Remote sources**: config API, virtual `.mdx` modules, cache, HMR/refresh in dev
+7. **i18n**: `dir` and `dot` parsers (`page.zh.mdx`), `getPageTree(lang)`, language switch, `/[lang]/docs` routes
+8. **Extras**: `llms.txt`/`llms-full.txt`, sitemap, OG images, notebook layout, `TypeTable` from TS types
+9. **Release**: docs site, `create-pensolid`, CI, bumpp
+
+## Risks
+
+- Solid 2 + brace-ui under SSR/hydration (portals, floating-ui on the server, `Loading` boundaries in prerendered HTML).
+- solid-file-router `?pick=` splitting: `route` and component exports are separate module instances, so state must live in imported modules.
+- Interactive JSX inside MDX: default `jsx: false` mode needs accessors passed as `{count}`; evaluate `jsx: true`.
+- Nesting an extra `<Loading>` around the lazy MDX body in the catch-all route made hydration render the prerendered body a second time (Solid 2.0.6). The route renders the body without it for now; revisit for loading states.
+- Satteri `^0.11` is what solid-file-router peers on; Satteri `0.12` exists but is not yet supported upstream.

@@ -1,0 +1,24 @@
+---
+title: Installation
+description: Add pensolid to a Solid 2 + Vite project.
+---
+
+## Install
+
+```bash
+pnpm add pensolid brace-ui solid-file-router @solidjs/router @solidjs/web solid-js
+pnpm add -D vite @solidjs/vite-plugin satteri yaml
+```
+
+## Configure Vite
+
+Add `pensolid()` next to `@solidjs/vite-plugin`:
+
+```ts
+import solid from '@solidjs/vite-plugin'
+import { pensolid } from 'pensolid/vite'
+
+export default defineConfig({
+  plugins: [solid({ start: true, ssr: true }), pensolid({ router: { ssg: true } })],
+})
+```

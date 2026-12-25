@@ -1,0 +1,23 @@
+packages:
+  - docs
+
+catalog:
+  '@solidjs/router': ^2.0.1
+  '@solidjs/vite-plugin': ^3.0.1
+  '@solidjs/web': ^2.0.6
+  brace-ui: ^0.6.5
+  pathe: ^2.0.3
+  satteri: ^0.11.7
+  solid-file-router: ^1.1.0
+  solid-js: ^2.0.6
+  tinyglobby: ^0.2.17
+  vite: ^8.4.6
+  yaml: ^2.9.1
+
+minimumReleaseAgeExclude:
+  - '@subf/*'
+  - brace-ui
+  - solid-file-router
+
+publicHoistPattern:
+  - '*oxlint*'
