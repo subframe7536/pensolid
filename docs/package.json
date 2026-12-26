@@ -1,0 +1,29 @@
+{
+  "name": "pensolid-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite serve",
+    "build": "vite build",
+    "preview": "vite build && vite preview --outDir dist/client",
+    "typecheck": "tsrs --noEmit --fast",
+    "build:pages": "vite build && node scripts/pages.mjs"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.169",
+    "@solidjs/image": "catalog:",
+    "@solidjs/router": "catalog:",
+    "@solidjs/vite-plugin": "catalog:",
+    "@solidjs/web": "catalog:",
+    "@subf/unocss": "^0.5.0",
+    "brace-ui": "catalog:",
+    "flexsearch": "catalog:",
+    "pensolid": "workspace:*",
+    "satteri": "catalog:",
+    "sharp": "catalog:",
+    "solid-file-router": "catalog:",
+    "solid-js": "catalog:",
+    "vite": "catalog:",
+    "yaml": "catalog:"
+  }
+}

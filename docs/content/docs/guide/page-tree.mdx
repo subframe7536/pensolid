@@ -1,0 +1,22 @@
+---
+title: Page Tree
+description: Control the sidebar with meta.json.
+---
+
+## meta.json
+
+Each folder can have a `meta.json` file:
+
+| Field         | Description                       |
+| ------------- | --------------------------------- |
+| `title`       | Folder name in the sidebar        |
+| `pages`       | Item order                        |
+| `root`        | Render the folder as its own tree |
+| `defaultOpen` | Open the folder by default        |
+
+## Pages syntax
+
+- `name`: a page or folder
+- `...` and `z...a`: remaining items, sorted
+- `---Label---`: a separator
+- `[Text](url)`: a link

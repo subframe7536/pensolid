@@ -1,0 +1,38 @@
+---
+title: Remote Content
+description: Pages from a CMS, an API or another repository.
+icon: i-lucide-cloud-download
+---
+
+## defineRemoteDocs
+
+```ts title="source.config.ts"
+import { defineRemoteDocs } from 'pensolid/config'
+
+export const blog = defineRemoteDocs({
+  files: async () => {
+    const posts = await fetch('https://cms.example.com/posts').then((r) => r.json())
+    return posts.map((post) => ({ path: `${post.slug}.md`, content: post.markdown }))
+  },
+})
+```
+
+Files are fetched once per build or dev server start. Pages compile through the
+same MDX pipeline as local files, so code blocks, callouts and the table of
+contents work. Relative images and `<AutoTypeTable>` need local files.
+
+## Mount it
+
+```ts title="src/source.ts"
+import { blog, docs } from 'pensolid:collections'
+import { loader, mergeSources, prefixSource } from 'pensolid/source'
+
+export const source = loader({
+  baseUrl: '/docs',
+  source: mergeSources(docs, prefixSource(blog, 'blog')),
+})
+```
+
+For search, merge the data the same way:
+`{ ...m.docs, ...prefixSearchData(m.blog, 'blog') }`. The Project tab of these
+docs is a remote collection built from the repository's roadmap.

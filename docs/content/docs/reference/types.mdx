@@ -1,0 +1,23 @@
+---
+title: Type Tables
+description: Property tables generated from TypeScript at build time.
+---
+
+## AutoTypeTable
+
+`<AutoTypeTable path name />` reads an exported interface or type alias with
+the TypeScript compiler. `path` is relative to the MDX file. This table comes
+from `LoaderOptions` in `src/source/loader.ts`:
+
+<AutoTypeTable path="../../../../src/source/loader.ts" name="LoaderOptions" />
+
+## TypeTable
+
+Write the table by hand with `<TypeTable>`:
+
+<TypeTable
+  type={{
+    title: { type: 'string', description: 'Page title.', required: true },
+    icon: { type: 'string', description: 'Icon class name.', default: 'undefined' },
+  }}
+/>

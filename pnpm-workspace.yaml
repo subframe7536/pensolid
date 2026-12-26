@@ -1,0 +1,33 @@
+packages:
+  - docs
+
+catalog:
+  '@orama/orama': ^3.1.18
+  '@shikijs/transformers': ^4.8.2
+  '@solidjs/image': ^1.0.1
+  '@solidjs/router': ^2.0.1
+  '@solidjs/vite-plugin': ^3.0.1
+  '@solidjs/web': ^2.0.6
+  '@standard-schema/spec': ^1.1.0
+  brace-ui: ^0.6.5
+  flexsearch: ^0.8.212
+  npm-to-yarn: ^3.2.0
+  pathe: ^2.0.3
+  prerender-crawler: ^0.3.0
+  satteri: ^0.11.7
+  sharp: ^0.35.6
+  shiki: ^4.8.2
+  solid-file-router: ^1.1.0
+  solid-js: ^2.0.6
+  tinyglobby: ^0.2.17
+  typescript: ^5.9.3
+  vite: ^8.4.6
+  yaml: ^2.9.1
+
+minimumReleaseAgeExclude:
+  - '@subf/*'
+  - brace-ui
+  - solid-file-router
+
+publicHoistPattern:
+  - '*oxlint*'

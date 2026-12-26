@@ -1,0 +1,81 @@
+---
+title: Search
+description: Static search with Orama, FlexSearch or your own engine.
+icon: i-lucide-search
+---
+
+pensolid extracts headings and paragraph text from every page at build time
+and exposes it as `pensolid:search`. Pass a search client to `RootProvider` to
+get the search dialog (⌘K, Ctrl+K or `/`).
+
+```tsx title="src/App.tsx"
+<RootProvider search={search}>{props.children}</RootProvider>
+```
+
+## Orama
+
+The default engine. Nothing to install.
+
+```ts title="src/search.ts"
+import { createSearchFromSource } from 'pensolid/search'
+
+export const search = createSearchFromSource(source, () =>
+  import('pensolid:search').then((mod) => mod.docs),
+)
+```
+
+## FlexSearch
+
+Install `flexsearch` and pass the engine. The dynamic import keeps it out of
+the first bundle.
+
+```npm
+npm i flexsearch
+```
+
+```ts title="src/search.ts"
+export const search = createSearchFromSource(
+  source,
+  () => import('pensolid:search').then((mod) => mod.docs),
+  { engine: () => import('pensolid/search/flexsearch').then((mod) => mod.flexsearchEngine()) },
+)
+```
+
+`flexsearchEngine({ tokenize, options })` takes FlexSearch's tokenizer and
+`Document` options, such as an `encoder` for non-Latin text.
+
+## Custom engine
+
+An engine receives the documents once and returns a query function that
+returns matching documents, best first. pensolid groups them by page.
+
+```ts
+import type { SearchEngine } from 'pensolid/search'
+
+const engine: SearchEngine = async (documents) => {
+  const index = buildMyIndex(documents)
+  return async (query, limit) => index.query(query).slice(0, limit)
+}
+
+createSearchFromSource(source, loadData, { engine: () => engine })
+```
+
+## Custom client
+
+For a hosted service or your own API, skip the static index and pass any
+object with a `search` method that returns `SearchResult[]`.
+
+```ts
+import type { SearchClient } from 'pensolid/search'
+
+export const search: SearchClient = {
+  async search(query) {
+    const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`)
+    return response.json()
+  },
+}
+```
+
+Each result is `{ id, type: 'page' | 'heading' | 'text', url, content }`. Put a
+`page` entry before its `heading` and `text` entries; `groupResults()` from
+`pensolid/search` does that for a flat list of documents.

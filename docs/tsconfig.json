@@ -1,0 +1,8 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node", "pensolid/client"]
+  },
+  "include": ["src", "routes.d.ts", "*.config.ts"],
+  "exclude": ["dist", "node_modules"]
+}
