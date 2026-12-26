@@ -16,6 +16,7 @@ Uses pnpm 10.28.0 (`packageManager` in `package.json`).
 pnpm install
 pnpm build        # build the package (the docs site uses the built output)
 pnpm test
+pnpm prepare:docs # build the package and docs (needed once before qa)
 pnpm qa           # lint, format, typecheck
 pnpm docs:dev     # run the docs site
 pnpm docs:build   # prerender the docs site to docs/dist/client

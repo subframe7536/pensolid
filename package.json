@@ -106,7 +106,8 @@
     "prepublishOnly": "pnpm run build",
     "release": "pnpm build && pnpm qa && pnpm test && bumpp",
     "docs:typecheck": "pnpm --filter pensolid-docs typecheck",
-    "docs:build:pages": "pnpm --filter pensolid-docs build:pages"
+    "docs:build:pages": "pnpm --filter pensolid-docs build:pages",
+    "prepare:docs": "pnpm build && pnpm docs:build"
   },
   "dependencies": {
     "@orama/orama": "catalog:",
